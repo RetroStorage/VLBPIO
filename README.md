@@ -1,2 +1,37 @@
 # VLBPIO
 Everything about VLB IDE controllers
+
+DOS tools for VL-bus IDE controllers.
+
+| Tool | What it does | Manual |
+|---|---|---|
+| [VLBPIO](vlbpio/) | Sets the PIO speed of a VL-bus IDE controller and its drives, with one command and the same six levels on every chip | [README](vlbpio/README.md), [VLBPIO.TXT](vlbpio/VLBPIO.TXT) |
+| [IDETEST](idetest/) | Reports the system, the controller and the drives, then tests the disk on the IDE ports, without INT 13h. Writes a log and a CSV row | [README](idetest/README.md), [IDETEST.TXT](idetest/IDETEST.TXT) |
+| [HARDTIME](hardtime/) | Times the data port at every setting a chip takes (16/32-bit, read/write, prefetch off/on) into a CSV | [README](hardtime/README.md), [HARDTIME.TXT](hardtime/HARDTIME.TXT) |
+
+`common/` holds the code the three share: the chip probes and timing readouts (`detect.c`), the system, BIOS and drive reports, and the screen and log output.
+
+[docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock. The same list is in `CHIP-LIST.wiki` (MediaWiki) and `CHIP-LIST.xlsx`.
+
+## Chips
+
+VIA VT83C461 and VT82C496G, QDI QD6500 and QD6580, Winbond W83759A, Holtek HT-6560A and HT-6560B, OPTi 82C611/611A, Dataworld ADD2, Appian ADI/2, Lion3+, CMD PCI-0640, Promise PDC20230-C and PDC20630, SiS VL-IDE, UMC UM8672F, VIC-X, ATronics 2015PL and SiS 85C407. Cards set only by jumpers are covered by IDETEST's questions.
+
+## Building
+
+Open Watcom 2.0, from each tool's own folder (Watcom's `wcl` fails on paths with spaces):
+
+    cd vlbpio
+    wcl -bt=dos -ms -0 -os -wx -q vlbpio.c
+
+    cd hardtime
+    wcl -bt=dos -mm -0 -os -wx -q hardtime.c
+
+    cd idetest
+    BUILD.BAT
+
+HARDTIME includes `vlbpio.c`, and all three include files from `common/`, so a change there means rebuilding each tool that uses it.
+
+## Licence
+
+CC0 1.0: public domain. See [LICENSE](LICENSE).
