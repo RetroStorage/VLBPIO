@@ -20,6 +20,8 @@ DOS tools for VL-bus IDE controllers.
 
 [docs/CHIP-ID.md](docs/CHIP-ID.md) shows how each vendor driver finds its chip: the sequences IDETEST and VLBPIO probe with.
 
+[`emulation/`](emulation/) has the source of emulated VL-bus IDE cards for 86Box: most of the chips below as 86Box devices, with the data-port times measured on real cards, and the patch that adds them.
+
 `sources/` holds a README and notes for each vendor driver and BIOS the docs link to: what it sets and how. The drivers themselves and their disassembly are not included.
 
 ## Chips
@@ -47,3 +49,5 @@ HARDTIME includes `vlbpio.c`, and all four include files from `common/`, so a ch
 ## Licence
 
 CC0 1.0: public domain. See [LICENSE](LICENSE).
+
+`emulation/` is the exception: it is part of 86Box and under 86Box's licence, the GNU GPL version 2 or later. See [emulation/COPYING](emulation/COPYING).

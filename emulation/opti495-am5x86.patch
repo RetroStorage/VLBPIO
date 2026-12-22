@@ -1,0 +1,26 @@
+Optional: lets 86Box's OPTi 495SX machine take a Socket 3 CPU (Am5x86-133),
+as on the test board. Not a fact about the machine 86Box models.
+Against github.com/86Box/86Box commit b9b4e10fa93e7deaa5591b601a26c098e08d52dc
+
+diff --git a/src/machine/machine_table.c b/src/machine/machine_table.c
+index aff3a30..267022e 100644
+--- a/src/machine/machine_table.c
++++ b/src/machine/machine_table.c
+@@ -9459,11 +9459,15 @@ const machine_t machines[] = {
+         .available_flag    = MACHINE_AVAILABLE,
+         .gpio_acpi_handler = NULL,
+         .cpu               = {
+-            .package     = CPU_PKG_386DX | CPU_PKG_SOCKET1,
++            /* Local change (VLB test build only, not for upstream): Socket 3
++               and 3.45 V, so the suite can run an Am5x86-133 as on the real
++               OPTi 495 test board. Upstream: CPU_PKG_386DX | CPU_PKG_SOCKET1,
++               5000-5000 mV. */
++            .package     = CPU_PKG_386DX | CPU_PKG_SOCKET1 | CPU_PKG_SOCKET3,
+             .block       = CPU_BLOCK_NONE,
+             .min_bus     = 20000000,
+             .max_bus     = 50000000,
+-            .min_voltage = 5000,
++            .min_voltage = 3450,
+             .max_voltage = 5000,
+             .min_multi   = 0,
+             .max_multi   = 0

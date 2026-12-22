@@ -1,0 +1,521 @@
+Changes to 86Box's own files for the emulated VL-bus IDE cards.
+Douglar's VLB project, with Claude, 2026. GPL v2 or later, as 86Box.
+Against github.com/86Box/86Box commit b9b4e10fa93e7deaa5591b601a26c098e08d52dc
+
+diff --git a/src/disk/CMakeLists.txt b/src/disk/CMakeLists.txt
+index cd341e3..114768c 100644
+--- a/src/disk/CMakeLists.txt
++++ b/src/disk/CMakeLists.txt
+@@ -30,10 +30,24 @@ add_library(hdd OBJECT
+     hdc_esdi_at.c
+     hdc_esdi_mca.c
+     hdc_xtide.c
++    hdc_ch37x.c
++    hdc_ch376.c
+     hdc_ide.c
+     hdc_ide_ali5213.c
+     hdc_ide_opti611.c
+     hdc_ide_qd6500.c
++    hdc_ide_qd6580.c
++    hdc_ide_pdc20230.c
++    hdc_ide_ht6560.c
++    hdc_ide_um8672f.c
++    hdc_ide_w83759a.c
++    hdc_ide_adi2.c
++    hdc_ide_vt83c461.c
++    hdc_ide_add2.c
++    hdc_ide_lion3.c
++    hdc_ide_sisvl.c
++    hdc_ide_vicx.c
++    hdc_ide_2015pl.c
+     hdc_ide_cmd640.c
+     hdc_ide_cmd646.c
+     hdc_ide_pdc202xx.c
+diff --git a/src/disk/hdc.c b/src/disk/hdc.c
+index 8774d8b..68e3907 100644
+--- a/src/disk/hdc.c
++++ b/src/disk/hdc.c
+@@ -85,6 +85,8 @@ static const struct {
+     { &xtide_at_2ch_device                  },
+     { &xtide_at_ps2_device                  },
+     { &xtide_at_ps2_2ch_device              },
++    { &ch375b_isa_device                    },
++    { &ch376_isa_device                     },
+     { &ide_ter_device                       },
+     { &ide_qua_device                       },
+     { &st506_at_wd1003_device,            HDD_BUS_MFM  },
+@@ -103,7 +105,22 @@ static const struct {
+     { &ide_vlb_device                       },
+     { &ide_vlb_2ch_device                   },
+     { &ide_opti611_vlb_device               },
++    { &ide_opti611_vlb_sec_device           },
+     { &ide_qd6500_vlb_device                },
++    { &ide_qd6580_vlb_device                },
++    { &ide_pdc20230c_vlb_device             },
++    { &ide_pdc20630_vlb_device              },
++    { &ide_ht6560a_vlb_device               },
++    { &ide_ht6560b_vlb_device               },
++    { &ide_um8672f_vlb_device               },
++    { &ide_w83759a_vlb_device               },
++    { &ide_adi2_vlb_device                  },
++    { &ide_vt83c461_vlb_device              },
++    { &ide_add2_vlb_device                  },
++    { &ide_lion3_vlb_device                 },
++    { &ide_sisvl_vlb_device                 },
++    { &ide_vicx_vlb_device                  },
++    { &ide_2015pl_vlb_device                },
+     { &ide_w83769f_vlb_device               }, /* TODO: to add implement W83759 IDE controller */
+     /* PCI */
+     { &ide_cmd640_pci_device                },
+diff --git a/src/disk/hdc_ide.c b/src/disk/hdc_ide.c
+index 1036d70..69622f3 100644
+--- a/src/disk/hdc_ide.c
++++ b/src/disk/hdc_ide.c
+@@ -192,8 +192,32 @@ typedef struct ide_board_t {
+     /* Optional controller-local PIO data-port wait, in nanoseconds per 16-bit word. */
+     double     pio_wait_ns;
+ 
++    /* Optional time from the start of one data-port transfer to the start of
++       the next, in nanoseconds: [drive][0 = read, 1 = write][0 = 16-bit,
++       1 = 32-bit]. The CPU's own time between them counts towards it. */
++    double     pio_cycle_ns[2][2][2];
++    uint64_t   pio_start; /* TSC at which the last such transfer started */
++    int        pio_busy;  /* CPU clocks it takes; 0 = none yet */
++
++    /* Optional, per drive: when a 32-bit data-port access moves only 16 bits,
++       as on a 16-bit board (the high half goes to the sector count port).
++       IDE_NARROW32_* below. */
++    int        narrow32[2];
++
++    /* Optional: called on a 32-bit data-port read while the drive has no
++       DRQ (ide_set_idle32_hook), for a chip that wedges on it. */
++    void     (*idle32_hook)(void *priv);
++    void      *idle32_priv;
++
++    /* 1: a chip has wedged the bus (ide_set_board_wedged): every register
++       reads 80h (BSY) and every write is dropped, until it is cleared. 2: a
++       chip serving one channel at a time has cut this one off
++       (ide_set_board_absent): reads FFh, writes dropped. */
++    int        wedged;
++
+     /* Optional controller-local gap for ordinary single-sector PIO commands. */
+     double     single_sector_gap_ns;
++    int        gap_pending; /* a sector has ended; the gap falls at the next status read */
+ 
+     pc_timer_t timer;
+ 
+@@ -248,19 +272,58 @@ ide_controller_wait_ns(double duration_ns)
+         cycles -= wait_cycles;
+ }
+ 
++/* Does a 32-bit data-port access to the current drive move all 32 bits? */
++static int
++ide_wide32(const ide_board_t *dev, const ide_t *ide)
++{
++    if (!dev->bit32)
++        return 0;
++    switch (dev->narrow32[dev->cur_dev & 1]) {
++        case IDE_NARROW32_ALWAYS:
++            return 0;
++        case IDE_NARROW32_BUT_SECTORS:
++            return (ide->command == WIN_READ) || (ide->command == WIN_READ_NORETRY) ||
++                   (ide->command == WIN_WRITE) || (ide->command == WIN_WRITE_NORETRY) ||
++                   (ide->command == WIN_READ_MULTIPLE) || (ide->command == WIN_WRITE_MULTIPLE);
++        default:
++            return 1;
++    }
++}
++
+ static inline void
+-ide_controller_pio_wait(const ide_board_t *dev, int words)
++ide_controller_pio_wait(ide_board_t *dev, int words, int write)
+ {
+-    if ((dev == NULL) || (dev->pio_wait_ns <= 0.0) || (words <= 0))
++    if ((dev == NULL) || (words <= 0))
+         return;
+ 
+     ide_controller_wait_ns(dev->pio_wait_ns * (double) words);
++
++    /* The chip's own pace: hold this transfer until the last one's time is
++       up. A CPU slower than that isn't held at all. */
++    const double ns = dev->pio_cycle_ns[dev->cur_dev & 1][!!write][words > 1];
++    if ((ns <= 0.0) || (cpuclock <= 0.0)) {
++        dev->pio_busy = 0;
++        return;
++    }
++    if (is386 && cpu_use_dynarec)
++        update_tsc(); /* the TSC stands still inside a block otherwise */
++
++    const uint64_t now   = tsc;
++    const uint64_t since = now - dev->pio_start;
++    int            held  = 0;
++
++    if ((dev->pio_busy > 0) && (since < (uint64_t) dev->pio_busy)) {
++        held = dev->pio_busy - (int) since;
++        cycles -= held;
++    }
++    dev->pio_start = now + held;
++    dev->pio_busy  = (int) (((ns * cpuclock) / 1000000000.0) + 0.5);
+ }
+ 
+ static inline void
+ ide_controller_single_sector_gap(const ide_t *ide)
+ {
+-    const ide_board_t *dev;
++    ide_board_t *dev;
+ 
+     if ((ide == NULL) || (ide->board < 0) || (ide->board >= IDE_BUS_MAX))
+         return;
+@@ -277,7 +340,18 @@ ide_controller_single_sector_gap(const ide_t *ide)
+         (ide->command != WIN_WRITE) && (ide->command != WIN_WRITE_NORETRY))
+         return;
+ 
+-    ide_controller_wait_ns(dev->single_sector_gap_ns);
++    dev->gap_pending = 1;
++}
++
++/* The gap itself, between two sectors: a real QD6500 spends none of it
++   inside a sector's data. */
++static inline void
++ide_controller_gap(ide_board_t *dev)
++{
++    if (dev->gap_pending) {
++        dev->gap_pending = 0;
++        ide_controller_wait_ns(dev->single_sector_gap_ns);
++    }
+ }
+ 
+ 
+@@ -2488,7 +2562,10 @@ ide_complete_pio_buffer_write(void *priv)
+ void
+ ide_writew(uint16_t addr, uint16_t val, void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return;
+ 
+     ide_t *ide;
+     int    ch;
+@@ -2507,7 +2584,7 @@ ide_writew(uint16_t addr, uint16_t val, void *priv)
+ 
+     switch (addr) {
+         case 0x0: /* Data */
+-            ide_controller_pio_wait(dev, 1);
++            ide_controller_pio_wait(dev, 1, 1);
+             ide_write_data(ide, val);
+             break;
+         case 0x7:
+@@ -2523,10 +2600,14 @@ ide_writew(uint16_t addr, uint16_t val, void *priv)
+ static void
+ ide_writel(uint16_t addr, uint32_t val, void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return;
+ 
+     ide_t *ide;
+     int    ch;
++    int    wide;
+ 
+     ch  = dev->cur_dev;
+     ide = dev->ide[ch & 1];
+@@ -2542,9 +2623,10 @@ ide_writel(uint16_t addr, uint32_t val, void *priv)
+ 
+     switch (addr) {
+         case 0x0: /* Data */
+-            ide_controller_pio_wait(dev, dev->bit32 ? 2 : 1);
++            wide = ide_wide32(dev, ide);
++            ide_controller_pio_wait(dev, wide ? 2 : 1, 1);
+             ide_write_data(ide, val & 0xffff);
+-            if (dev->bit32)
++            if (wide)
+                 ide_write_data(ide, val >> 16);
+             else
+                 ide_writew(addr + 2, (val >> 16) & 0xffff, priv);
+@@ -2583,6 +2665,9 @@ ide_write_devctl(UNUSED(uint16_t addr), uint8_t val, void *priv)
+ {
+     ide_board_t *dev = (ide_board_t *) priv;
+ 
++    if (dev->wedged)
++        return;
++
+     ide_t  *ide;
+     ide_t  *ide_other;
+     int     ch;
+@@ -2809,6 +2894,9 @@ void
+ ide_writeb(uint16_t addr, uint8_t val, void *priv)
+ {
+     ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return;
+     ide_t *ide;
+     ide_t *ide_other;
+     int    ch;
+@@ -3393,7 +3481,10 @@ ide_status(ide_t *ide, UNUSED(ide_t *ide_other), UNUSED(int ch))
+ uint8_t
+ ide_readb(uint16_t addr, void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return (dev->wedged == 2) ? 0xff : 0x80;
+     int    ch;
+     ide_t *ide;
+     uint8_t  ret = 0xff;
+@@ -3490,6 +3581,7 @@ ide_readb(uint16_t addr, void *priv)
+         /* For ATAPI: Bit 5 is DMA ready, but without overlapped or interlaved DMA, it is
+                       DF (drive fault). */
+         case 0x7: /* Status */
++            ide_controller_gap(dev);
+             ide_irq(ide, 0, 0);
+             ret = ide_status(ide, dev->ide[(ch ^ 1) & 1], ch);
+             break;
+@@ -3506,7 +3598,12 @@ ide_readb(uint16_t addr, void *priv)
+ uint8_t
+ ide_read_alt_status(UNUSED(const uint16_t addr), void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    ide_controller_gap(dev);
++
++    if (dev->wedged)
++        return (dev->wedged == 2) ? 0xff : 0x80;
+ 
+     const int     ch  = dev->cur_dev;
+     ide_t *       ide = dev->ide[ch & 1];
+@@ -3526,7 +3623,10 @@ ide_read_alt_status(UNUSED(const uint16_t addr), void *priv)
+ uint16_t
+ ide_readw(uint16_t addr, void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return (dev->wedged == 2) ? 0xffff : 0x8080;
+     const int          ch  = dev->cur_dev;
+     ide_t *            ide = dev->ide[ch & 1];
+     uint16_t           ret;
+@@ -3536,7 +3636,7 @@ ide_readw(uint16_t addr, void *priv)
+             ret = ide_readb(addr, priv) | (ide_readb(addr + 1, priv) << 8);
+             break;
+         case 0x0: /* Data */
+-            ide_controller_pio_wait(dev, 1);
++            ide_controller_pio_wait(dev, 1, 0);
+             ret = ide_read_data(ide);
+             break;
+         case 0x7:
+@@ -3553,16 +3653,26 @@ ide_readw(uint16_t addr, void *priv)
+ static uint32_t
+ ide_readl(uint16_t addr, void *priv)
+ {
+-    const ide_board_t *dev = (ide_board_t *) priv;
++    ide_board_t *dev = (ide_board_t *) priv;
++
++    if (dev->wedged)
++        return (dev->wedged == 2) ? 0xffffffff : 0x80808080;
+     const int          ch  = dev->cur_dev;
+     ide_t *            ide = dev->ide[ch & 1];
+     uint32_t           ret;
++    int                wide;
+ 
+     switch (addr & 0x7) {
+         case 0x0: /* Data */
+-            ide_controller_pio_wait(dev, dev->bit32 ? 2 : 1);
++            if (!(ide->tf->atastat & DRQ_STAT) && (dev->idle32_hook != NULL)) {
++                dev->idle32_hook(dev->idle32_priv);
++                if (dev->wedged)
++                    return (dev->wedged == 2) ? 0xffffffff : 0x80808080;
++            }
++            wide = ide_wide32(dev, ide);
++            ide_controller_pio_wait(dev, wide ? 2 : 1, 0);
+             ret = ide_read_data(ide);
+-            if (dev->bit32)
++            if (wide)
+                 ret |= (ide_read_data(ide) << 16);
+             else
+                 ret |= (ide_readw(addr + 2, priv) << 16);
+@@ -4272,6 +4382,100 @@ ide_set_single_sector_gap_ns(int board, double ns_per_sector)
+         ide_boards[board]->single_sector_gap_ns = (ns_per_sector > 0.0) ? ns_per_sector : 0.0;
+ }
+ 
++/* A VLB chip's programmed data-port cycle for one drive, in nanoseconds per
++   16-bit word on the IDE side (a 32-bit access is two of them), with nothing
++   added between transfers. 0 = none. */
++void
++ide_set_drive_pio_cycle_ns(int board, int drive, double read_ns, double write_ns)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL)) {
++        for (int w = 0; w < 2; w++) {
++            const double ns = w ? write_ns : read_ns;
++
++            ide_boards[board]->pio_cycle_ns[drive & 1][w][0] = (ns > 0.0) ? ns : 0.0;
++            ide_boards[board]->pio_cycle_ns[drive & 1][w][1] = (ns > 0.0) ? (2.0 * ns) : 0.0;
++        }
++    }
++}
++
++/* Whole transfer times for one drive and direction, in bus clocks. */
++void
++ide_set_drive_pio_times(int board, int drive, int write, double clk16, double clk32)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL)) {
++        ide_boards[board]->pio_cycle_ns[drive & 1][!!write][0] = ide_bus_clocks_ns(clk16);
++        ide_boards[board]->pio_cycle_ns[drive & 1][!!write][1] = ide_bus_clocks_ns(clk32);
++    }
++}
++
++/* The same from the programmed active and recovery and what the chip adds. */
++void
++ide_set_drive_pio_clocks(int board, int drive, int write, int act, int rec, const ide_pio_extra_t *x)
++{
++    int gap16 = rec + x->k16;
++    int gap32 = (2 * rec) + x->k32;
++
++    if (gap16 < x->f16)
++        gap16 = x->f16;
++    if (gap32 < (rec + x->f32))
++        gap32 = rec + x->f32;
++    if (gap32 < (x->t32 - (2 * act)))
++        gap32 = x->t32 - (2 * act);
++    ide_set_drive_pio_times(board, drive, write, act + gap16, (2 * act) + gap32);
++}
++
++/* When a 32-bit data-port access to one drive moves only 16 bits:
++   IDE_NARROW32_NEVER, _ALWAYS or _BUT_SECTORS. */
++void
++ide_set_drive_narrow32(int board, int drive, int mode)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL))
++        ide_boards[board]->narrow32[drive & 1] = mode;
++}
++
++/* A chip that wedges on a 32-bit data-port read with no DRQ: the hook is
++   called on such a read (NULL: none). */
++void
++ide_set_idle32_hook(int board, void (*hook)(void *priv), void *priv)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL)) {
++        ide_boards[board]->idle32_hook = hook;
++        ide_boards[board]->idle32_priv = priv;
++    }
++}
++
++/* Wedge or free a board: while wedged every register reads 80h (BSY) and
++   every write is dropped, as when a chip holds the bus. */
++void
++ide_set_board_wedged(int board, int wedged)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL))
++        ide_boards[board]->wedged = wedged;
++}
++
++/* Cut a board off or put it back, for a chip that serves one channel at a
++   time: while cut off every register reads FFh (nothing answers) and every
++   write is dropped. A wedged board (ide_set_board_wedged) stays wedged. */
++void
++ide_set_board_absent(int board, int absent)
++{
++    if ((board >= 0) && (board < IDE_BUS_MAX) && (ide_boards[board] != NULL)) {
++        if (absent && !ide_boards[board]->wedged)
++            ide_boards[board]->wedged = 2;
++        else if (!absent && (ide_boards[board]->wedged == 2))
++            ide_boards[board]->wedged = 0;
++    }
++}
++
++/* Bus clocks to nanoseconds at the current VL-bus (FSB) clock. */
++double
++ide_bus_clocks_ns(double clocks)
++{
++    const double bus = (cpu_busspeed > 0.0) ? cpu_busspeed : 33333333.0;
++
++    return (clocks * 1000000000.0) / bus;
++}
++
+ static void
+ ide_clear_bus_master(int board)
+ {
+diff --git a/src/include/86box/hdc.h b/src/include/86box/hdc.h
+index 99de56b..d7cda1b 100644
+--- a/src/include/86box/hdc.h
++++ b/src/include/86box/hdc.h
+@@ -93,6 +93,20 @@ extern const device_t ide_pc87410_device;                       /* National Semi
+ extern const device_t ide_opti611_vlb_device;                   /* OPTi 82c611/611A VLB */
+ extern const device_t ide_opti611_vlb_sec_device;               /* OPTi 82c611/611A VLB (Secondary channel) */
+ extern const device_t ide_qd6500_vlb_device;                    /* QDI Vision QD6500 VLB */
++extern const device_t ide_qd6580_vlb_device;                    /* QDI Vision QD6580 VLB */
++extern const device_t ide_pdc20230c_vlb_device;                 /* Promise PDC20230-C VLB */
++extern const device_t ide_pdc20630_vlb_device;                  /* Promise PDC20630 VLB */
++extern const device_t ide_ht6560a_vlb_device;                   /* Holtek HT-6560A VLB */
++extern const device_t ide_ht6560b_vlb_device;                   /* Holtek HT-6560B VLB */
++extern const device_t ide_um8672f_vlb_device;                   /* UMC UM8672F VLB */
++extern const device_t ide_w83759a_vlb_device;                   /* Winbond W83759A VLB */
++extern const device_t ide_adi2_vlb_device;                      /* Appian ADI/2 VLB */
++extern const device_t ide_vt83c461_vlb_device;                  /* VIA VT83C461 VLB */
++extern const device_t ide_add2_vlb_device;                      /* Dataworld ADD2 VLB */
++extern const device_t ide_lion3_vlb_device;                     /* Lion3+ VLB */
++extern const device_t ide_sisvl_vlb_device;                     /* SiS VL-IDE VLB */
++extern const device_t ide_vicx_vlb_device;                      /* Opus VIC-X VLB */
++extern const device_t ide_2015pl_vlb_device;                    /* ATronics IDE-2015PL VLB */
+ 
+ extern const device_t ide_rz1000_pci_device;                    /* PC Technology RZ-1000 PCI */
+ extern const device_t ide_rz1000_pci_single_channel_device;     /* PC Technology RZ-1000 PCI (Only primary channel) */
+@@ -127,6 +141,8 @@ extern const device_t xtide_at_2ch_device;     /* xtide_at_2ch */
+ extern const device_t xtide_acculogic_device;  /* xtide_ps2 */
+ extern const device_t xtide_at_ps2_device;     /* xtide_at_ps2 */
+ extern const device_t xtide_at_ps2_2ch_device; /* xtide_at_ps2_2ch */
++extern const device_t ch375b_isa_device;       /* ch375b_isa: CH375B USB disk */
++extern const device_t ch376_isa_device;        /* ch376_isa: CH376 USB disk and FAT files */
+ 
+ extern void hdc_init(void);
+ extern void hdc_reset(void);
+diff --git a/src/include/86box/hdc_ide.h b/src/include/86box/hdc_ide.h
+index e624620..c4e0b4c 100644
+--- a/src/include/86box/hdc_ide.h
++++ b/src/include/86box/hdc_ide.h
+@@ -258,6 +258,38 @@ extern void ide_set_base_addr(int board, int base, uint16_t port);
+ extern void ide_set_irq(int board, int irq);
+ extern void ide_set_pio_wait_ns(int board, double ns_per_word);
+ extern void ide_set_single_sector_gap_ns(int board, double ns_per_sector);
++extern void ide_set_drive_pio_cycle_ns(int board, int drive, double read_ns, double write_ns);
++
++/* What a chip adds to its programmed data-port cycle, in bus clocks, as
++   HARDTIME measured it on real cards. For active a and recovery r clocks:
++     16-bit transfer = a + max(r + k16, f16)
++     32-bit transfer = 2a + max(2r + k32, r + f32), and at least t32 */
++typedef struct ide_pio_extra_t {
++    int8_t k16;
++    int8_t k32;
++    int8_t f16;
++    int8_t f32;
++    int8_t t32;
++} ide_pio_extra_t;
++extern void ide_set_drive_pio_clocks(int board, int drive, int write, int act, int rec, const ide_pio_extra_t *x);
++/* The same with both times given outright, in bus clocks. */
++extern void ide_set_drive_pio_times(int board, int drive, int write, double clk16, double clk32);
++
++/* When a 32-bit data-port access moves only 16 bits (ide_set_drive_narrow32). */
++#define IDE_NARROW32_NEVER       0
++#define IDE_NARROW32_ALWAYS      1
++#define IDE_NARROW32_BUT_SECTORS 2 /* 32 bits only in READ/WRITE SECTORS and MULTIPLE */
++extern void ide_set_drive_narrow32(int board, int drive, int mode);
++
++/* A chip that wedges on a 32-bit data-port read with no DRQ (the HT-6560A):
++   the hook is called on such a read; ide_set_board_wedged() then makes every
++   register read 80h (BSY) and drops every write, until it is cleared. */
++extern void ide_set_idle32_hook(int board, void (*hook)(void *priv), void *priv);
++extern void ide_set_board_wedged(int board, int wedged);
++/* A chip serving one channel at a time cuts the other off: its registers read
++   FFh and writes are dropped (wedged = 2). */
++extern void ide_set_board_absent(int board, int absent);
++extern double ide_bus_clocks_ns(double clocks);
+ 
+ extern void ide_handlers(uint8_t board, int set);
+ 
