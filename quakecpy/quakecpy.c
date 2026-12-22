@@ -3,14 +3,17 @@
  *   QUAKECPY [source [dest [note]]] [/LOG:file] [/NOVLB] [/Y]
  *
  *   source  default C:\BENCHES\MARKS\QUAKES
- *   dest    default C:\TEMP. EMPTIED FIRST
+ *   dest    default C:\TEMP. Made if it isn't there; never emptied
  *   note    free text for the log; the rest of the line, quotes optional
  *
- *   1. Makes the dest folder, or empties it (files and subdirectories) if it
- *      exists. Asks first unless it is empty, is C:\TEMP or /Y is given.
+ *   1. Makes the dest folder if it isn't there. If it holds names the source
+ *      has (a copy left by a run that stopped), deletes those, and only
+ *      those, after asking unless /Y is given.
  *   2. Copies the source with all its subdirectories into it.
  *   3. Reports how long step 2 took, and the files, bytes and KB/s.
- *   4. With /LOG, appends one CSV line, after a header row if the file is
+ *   4. Deletes the copy: in the dest, only the names the source has, and
+ *      the dest itself if step 1 made it. Also done when the copy fails.
+ *   5. With /LOG, appends one CSV line, after a header row if the file is
  *      new or empty:
  *      date,time,source,dest,files,dirs,bytes,seconds,kb_per_s,cpu,bus_mhz,
  *      l1_kb,mem_read_kbs,mem_write_kbs,int13_vector,int13_handler,int13_rom,
@@ -34,15 +37,15 @@
  * only when VLBPIO= or the VLB Edition BIOS gives their timing: they can't be
  * read, and the probe would leave them at the slowest.
  *
- * Refused: a drive's root as dest, a dest that holds the source or lies in
- * it, and a log file inside the dest (the next run would delete it).
+ * Refused: a drive's root as dest, and a dest that holds the source or lies
+ * in it.
  *
  * Hidden, system and read-only files are copied too; each copy keeps its
  * date, time and attributes. Step 2 starts on a timer tick and ends after a
  * DOS disk reset (INT 21h 0Dh), so a write-behind cache such as SMARTDRV has
  * to finish writing inside the timed part. Timing is the BIOS tick count
  * (18.2 a second, 55 ms each). Exit code 0 when it worked, 1 on any error.
- * Nothing is wiped if the source folder is missing.
+ * Nothing in the dest is deleted but the copy's own names.
  *
  * Build (Open Watcom, in quakecpy\):
  *   wcl -bt=dos -ms -0 -os -wx -q -k4096 quakecpy.c
@@ -93,12 +96,15 @@ static unsigned bufsize;
 static char nearbuf[16384];			/* used only if DOS has no 64 KB to give */
 static unsigned long nfiles, ndirs, nbytes;
 
+static void cleanup(void);
+
 static void fail(const char *what, const char *path, unsigned err)
 {
 	printf("\nQUAKECPY: %s %s failed", what, path);
 	if (err)
 		printf(", DOS error %u", err);
 	printf("\n");
+	cleanup();						/* what was copied so far */
 	exit(1);
 }
 
@@ -140,39 +146,86 @@ static int is_dots(const char *n)
 	return n[0] == '.' && (n[1] == 0 || (n[1] == '.' && n[2] == 0));
 }
 
-/* Deletes everything inside path (a buffer of PATHMAX, restored on return).
- * It searches again after each delete rather than deleting under a live
- * search. */
-static void empty_dir(char *path)
+/* Deletes from dst only what the source holds: for each file and folder in
+ * src, the one of the same name in dst. Something of another name, or a
+ * folder that still holds one, is left in place. Both are PATHMAX buffers,
+ * restored on return. Returns how many could not be deleted; it never calls
+ * fail(), since fail() calls it. */
+static unsigned remove_copy(char *src, char *dst)
 {
 	struct dta f;
-	size_t len = strlen(path);
-	unsigned r;
+	size_t sl = strlen(src), dl = strlen(dst);
+	unsigned r, left = 0, attr;
 
-	if (len + 14 >= PATHMAX)
-		fail("path too long:", path, 0);
-	for (;;) {
-		strcpy(path + len, "\\*.*");
-		r = find(&f, path);
-		while (r == 0 && is_dots(f.name))
-			r = find(&f, NULL);
-		if (r)
-			break;					/* empty */
-		path[len] = '\\';
-		strcpy(path + len + 1, f.name);
-		if (f.attrib & A_SUBDIR) {
-			empty_dir(path);
-			if ((r = dos_rmdir(path)) != 0)
-				fail("remove directory", path, r);
-		} else {
-			if ((f.attrib & (A_RDONLY | A_HIDDEN | A_SYSTEM)) &&
-				(r = _dos_setfileattr(path, 0)) != 0)
-				fail("clear attributes of", path, r);
-			if ((r = dos_delete(path)) != 0)
-				fail("delete", path, r);
+	if (sl + 14 >= PATHMAX || dl + 14 >= PATHMAX)
+		return 1;
+	strcpy(src + sl, "\\*.*");
+	for (r = find(&f, src); r == 0; r = find(&f, NULL)) {
+		if (is_dots(f.name))
+			continue;
+		src[sl] = '\\';
+		strcpy(src + sl + 1, f.name);
+		dst[dl] = '\\';
+		strcpy(dst + dl + 1, f.name);
+		if (_dos_getfileattr(dst, &attr) != 0)
+			continue;				/* not there: never copied */
+		if ((f.attrib & A_SUBDIR) && (attr & A_SUBDIR)) {
+			left += remove_copy(src, dst);
+			r = dos_rmdir(dst);
+		} else if (!(f.attrib & A_SUBDIR) && !(attr & A_SUBDIR)) {
+			if (attr & (A_RDONLY | A_HIDDEN | A_SYSTEM))
+				_dos_setfileattr(dst, 0);
+			r = dos_delete(dst);
+		} else
+			r = 5;					/* a file where a folder was, or so */
+		if (r) {
+			printf("QUAKECPY: couldn't delete %s, DOS error %u\n", dst, r);
+			left++;
 		}
 	}
-	path[len] = 0;
+	src[sl] = dst[dl] = 0;
+	return left;
+}
+
+/* The cleanup: what copy_tree put in the dest, then the dest itself if
+ * QUAKECPY made it. Armed just before the copy starts. */
+static char c_src[PATHMAX], c_dst[PATHMAX];
+static int c_armed, c_made;
+
+static void cleanup(void)
+{
+	unsigned left;
+
+	if (!c_armed)
+		return;
+	c_armed = 0;
+	printf("Deleting the copy in %s ...\n", c_dst);
+	left = remove_copy(c_src, c_dst);
+	if (c_made && left == 0 && dos_rmdir(c_dst) != 0)
+		printf("QUAKECPY: %s isn't empty, left in place\n", c_dst);
+	if (left)
+		printf("QUAKECPY: %u files or folders of the copy are left in %s\n",
+			   left, c_dst);
+}
+
+/* How many of the source's top-level names are already in dst. */
+static unsigned leftovers(char *src, char *dst)
+{
+	struct dta f;
+	size_t sl = strlen(src), dl = strlen(dst);
+	unsigned r, n = 0, attr;
+
+	strcpy(src + sl, "\\*.*");
+	for (r = find(&f, src); r == 0; r = find(&f, NULL)) {
+		if (is_dots(f.name))
+			continue;
+		dst[dl] = '\\';
+		strcpy(dst + dl + 1, f.name);
+		if (_dos_getfileattr(dst, &attr) == 0)
+			n++;
+	}
+	src[sl] = dst[dl] = 0;
+	return n;
 }
 
 static void copy_file(const char *src, const char *dst, const struct dta *f)
@@ -241,7 +294,7 @@ static void usage(void)
 	printf("QUAKECPY [source [dest [note]]] [/LOG:file] [/NOVLB] [/Y]\n\n"
 		   "Times the copy of a folder with all its subfolders.\n\n"
 		   "source     default %s\n"
-		   "dest       default %s. Everything in it is deleted first\n"
+		   "dest       default %s. The copy is deleted at the end\n"
 		   "note       free text for the log\n"
 		   "/LOG:file  append one CSV line to file, after a header row if it's empty:\n"
 		   "           date,time,source,dest,files,dirs,bytes,seconds,kb_per_s,cpu,\n"
@@ -249,8 +302,8 @@ static void usage(void)
 		   "           int13_handler,int13_rom,controller,active_clk,recovery_clk,\n"
 		   "           pio_level,level_from,prefetch,posted_writes,note\n"
 		   "/NOVLB     don't look for a VL-bus IDE card\n"
-		   "/Y         empty dest without asking (never asked for %s)\n",
-		   SRC, DST, DST);
+		   "/Y         delete a copy an earlier run left in dest without asking\n",
+		   SRC, DST);
 }
 
 /* The full path of p, in upper case and with no \ at the end (INT 21h 60h:
@@ -286,22 +339,6 @@ static int inside(const char *a, const char *b)
 {
 	size_t n = strlen(b);
 	return !strncmp(a, b, n) && (a[n] == 0 || a[n] == '\\');
-}
-
-static int is_empty(char *path)
-{
-	struct dta f;
-	size_t len = strlen(path);
-	unsigned r;
-
-	if (len + 14 >= PATHMAX)
-		fail("path too long:", path, 0);
-	strcpy(path + len, "\\*.*");
-	r = find(&f, path);
-	while (r == 0 && is_dots(f.name))
-		r = find(&f, NULL);
-	path[len] = 0;
-	return r != 0;
 }
 
 /* One CSV text field, quoted, a quote inside it doubled */
@@ -484,7 +521,7 @@ int main(int argc, char **argv)
 	full_path(a_dst, dst);
 
 	if (strlen(dst) < 3) {
-		printf("QUAKECPY: %s is a drive's root and would be emptied: refused\n", a_dst);
+		printf("QUAKECPY: %s is a drive's root: refused\n", a_dst);
 		return 1;
 	}
 	if (inside(src, dst) || inside(dst, src)) {
@@ -497,10 +534,6 @@ int main(int argc, char **argv)
 	}
 	if (a_log) {
 		full_path(a_log, logp);
-		if (inside(logp, dst)) {
-			printf("QUAKECPY: the log %s is in %s, which is emptied: refused\n", logp, dst);
-			return 1;
-		}
 		if ((lf = fopen(logp, "a")) == NULL) {	/* now, not after a long copy */
 			printf("QUAKECPY: can't write the log %s\n", logp);
 			return 1;
@@ -512,8 +545,11 @@ int main(int argc, char **argv)
 	if (!novlb)
 		card_info();
 
-	/* Step 1: an empty dest. */
+	/* Step 1: the dest, which is never emptied. Only a copy left by an
+	 * earlier run that stopped (the same names as in the source) is deleted,
+	 * after asking unless /Y. */
 	printf("QUAKECPY: copy %s to %s, timed\n", src, dst);
+	strcpy(s, src);
 	strcpy(d, dst);
 	r = _dos_getfileattr(dst, &attr);
 	if (r == 0) {
@@ -521,9 +557,11 @@ int main(int argc, char **argv)
 			printf("QUAKECPY: %s is a file, not a directory\n", dst);
 			return 1;
 		}
-		if (!is_empty(d)) {
-			if (!yes && strcmp(dst, DST)) {
-				printf("Delete everything in %s? (Y/N) ", dst);
+		if ((n = leftovers(s, d)) != 0) {
+			printf("%s already holds %d of the names in %s, from an earlier run?\n",
+				   dst, n, src);
+			if (!yes) {
+				printf("Delete those (only those)? (Y/N) ");
 				fflush(stdout);
 				do
 					k = toupper(getch());
@@ -532,14 +570,22 @@ int main(int argc, char **argv)
 				if (k != 'Y')
 					return 1;
 			}
-			printf("Emptying %s ...\n", dst);
-			empty_dir(d);
+			printf("Deleting the old copy ...\n");
+			remove_copy(s, d);
+			if (leftovers(s, d)) {
+				printf("QUAKECPY: the old copy in %s couldn't all be deleted\n", dst);
+				return 1;
+			}
 		}
 	} else {
 		printf("Making %s ...\n", dst);
 		if ((r = dos_mkdir(d)) != 0)
 			fail("make directory", d, r);
+		c_made = 1;
 	}
+	strcpy(c_src, src);
+	strcpy(c_dst, dst);
+	c_armed = 1;					/* from here on, fail() cleans up */
 
 	/* A 63.5 KB copy buffer outside our own data, else the 16 KB near one. */
 	if (_dos_allocmem(BIGBUF >> 4, &seg) == 0) {
@@ -581,7 +627,10 @@ int main(int argc, char **argv)
 	else
 		printf("Rate: %lu.%lu KB/s\n", rate10 / 10, rate10 % 10);
 
-	/* Step 4: the log. */
+	/* Step 4: delete the copy, and the dest if it was made here. */
+	cleanup();
+
+	/* Step 5: the log. */
 	if (a_log) {
 		if ((lf = fopen(logp, "a")) == NULL) {
 			printf("QUAKECPY: can't write the log %s\n", logp);

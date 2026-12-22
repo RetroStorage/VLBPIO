@@ -10,16 +10,22 @@ USE
   QUAKECPY [source [dest [note]]] [/LOG:file] [/NOVLB] [/Y]
 
   source     the folder to copy. Default C:\BENCHES\MARKS\QUAKES
-  dest       where to. Default C:\TEMP. EVERYTHING IN IT IS DELETED FIRST
+  dest       where to. Default C:\TEMP. The copy is deleted at the end
   note       free text for the log. Put it in quotes: "VLBPIO level 3"
   /LOG:file  adds one line to file
   /NOVLB     doesn't look for a VL-bus IDE card
-  /Y         empties dest without asking
+  /Y         deletes a copy an earlier run left in dest without asking
   /?         this list
 
-It asks before it empties a dest with files in it. It doesn't ask for C:\TEMP
-or with /Y. It refuses a drive's root as dest, a dest that overlaps the
-source, and a log file inside dest.
+The dest is never emptied. QUAKECPY makes it if it isn't there, copies into
+it, and after the timing deletes the copy: only the files and folders with
+the source's names, then the dest itself if QUAKECPY made it. Anything else
+in the dest stays. If the copy fails, what was copied so far is deleted too.
+
+If a run was stopped (Ctrl-C, a hang), its copy is still there. The next run
+finds the source's names in the dest and asks before it deletes them (only
+them); /Y deletes them without asking. It refuses a drive's root as dest and
+a dest that overlaps the source.
 
 Examples:
 
@@ -32,7 +38,7 @@ Examples:
 The options can go anywhere on the line, before or after the note. A note
 needs a source and a dest before it. Without the quotes it works too, but a
 word in it that starts with / is then taken as an option: /32 stops the run,
-and /Y empties dest without asking.
+and /Y deletes an old copy without asking.
 
 The exit code is 0 when the copy worked, else 1.
 
