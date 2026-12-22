@@ -15,7 +15,9 @@ DOS tools for VL-bus IDE controllers.
 
 [docs/TIMING.md](docs/TIMING.md) has the timing registers and switches of every chip and driver, and the data-port waits measured with HARDTIME. [docs/CHIP-TESTING.md](docs/CHIP-TESTING.md) has the test runs, card by card.
 
-`sources/` holds notes on a few vendor drivers and one BIOS, the ones the docs link to: what each sets and how. The drivers themselves and their disassembly are not included.
+[docs/CHIP-ID.md](docs/CHIP-ID.md) shows how each vendor driver finds its chip: the sequences IDETEST and VLBPIO probe with.
+
+`sources/` holds a README and notes for each vendor driver and BIOS the docs link to: what it sets and how. The drivers themselves and their disassembly are not included.
 
 ## Chips
 
