@@ -8,46 +8,45 @@ One row per chip; the details for each are in its own section below.
 - **Latency:** IDETEST's average random read, in ms.
 - **32-bit:** a percentage: how much faster 32-bit reads of the data port were than 16-bit, in IDETEST's data-port test at the card's best setting; Y = 32-bit data-port transfers worked, with no IDETEST figure; N/A = 32-bit transfers aren't available; ? = not known; †, ‡ and ⹋ = see the notes under the table.
 - **Prefetch:** a percentage: how much faster IDETEST's raw-test reads (1.4 MB or more, sequential) were with read prefetch (read ahead) on than off, at the card's best setting; Y = the chip has a prefetch setting, not yet compared that way; Fails = with it on, reads failed verify or the machine hung; N = no prefetch setting (also where no driver, BIOS, datasheet or other source shows a way to turn it on).
-- **Strobes:** Int = the chip times the IDE strobes from a clock of its own; Ext = it counts VL-bus clocks, so the same setting runs faster on a faster bus (shown by a data sheet, a driver's per-bus-clock tables, a bus-speed strap or bit, or timing at more than one bus speed); ? = not tested: either nothing is known, or only the 33.3 MHz timing, which a 33.3 MHz clock on the card would give too. Each chip's Internal strobes line says more.
 
-| Name | PIO | Config | Read § | Write § | Latency § | 32-bit | Prefetch | Strobes |
-|---|---|---|---|---|---|---|---|---|
-| [Adaptec AIC-25PC10](#adaptec-aic-25pc10) | MWDMA | Software |  |  |  | ? | Y | Int |
-| [ADD2 DW729](#add2-dw729) | PIO-3 | Software | 6640 | 5523 | 0.36 | N/A † | Fails | ? |
-| [Appian ADI/2](#appian-adi2) | PIO-4 | Software | 9106 | 10165 | 0.41 | +52% | Y | ? |
-| [Atronics IDE-2015PL](#atronics-ide-2015pl) | PIO-4 | Software | 7480 | 7124 | 0.35 | +421% ‡ | N | Ext |
-| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N | ? |
-| [CMD PCI0640B](#cmd-pci0640b) | PIO-4 | Software | 10021 | 9441 | 0.40 | +90% † | Y | Ext |
-| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N | ? |
-| [GoldStar GM82C711](#goldstar-gm82c711) | PIO-2 | Jumper | 5169 | 4676 | 0.37 | +25% | N | ? |
-| [GoldStar GM82C712](#goldstar-gm82c712) | PIO-2 | Jumper | 5082 | 4634 | 0.38 | +25% | N | ? |
-| [Holtek HT6560A](#holtek-ht6560a) | PIO-4 | Both | 9213 | 8671 | 0.43 | +46% | Y | ? |
-| [Holtek HT6560B](#holtek-ht6560b) | PIO-4 | Both | 7618 | 9249 | 0.45 | +50% | Y | ? |
-| [Lion 3+](#lion-3) | PIO-4 | Both | 8632 | 11799 | 0.33 | +56% | N | ? |
-| [Mach Speed GTK6189](#mach-speed-gtk6189) | PIO-1? | None |  |  |  | ? | N | ? |
-| [OPTI 82C611](#opti-82c611) | PIO-3 | Both |  |  |  | ? | N | ? |
-| [OPTI 82C611A](#opti-82c611a) | PIO-4 | Both | 12292 | 11411 | 0.20 | +89% | +36% | Ext |
-| [Opus Op VIC1](#opus-op-vic1) | PIO-2? | Software |  |  |  | ? | N | ? |
-| [Opus Op VIC3](#opus-op-vic3) | PIO-2? | Software |  |  |  | ? | N | ? |
-| [PiC 1288A-125](#pic-1288a-125) | PIO-2 | Jumper | 3552 | 3243 | 0.62 | N/A | N | ? |
-| [Promise PDC-20230b](#promise-pdc-20230b) | PIO-3 | Jumper | 4262 | 4132 | 0.39 | -2% † | N | ? |
-| [Promise PDC-20230c](#promise-pdc-20230c) | PIO-4 | Software | 9956 | 8566 | 0.19 | +48% | N | Ext |
-| [Promise PDC-20630](#promise-pdc-20630) | MWDMA | Software | 11721 ⹋ | 9665 ⹋ | 0.20 | +28% | N | Ext |
-| [QDI Vision 5500](#qdi-vision-5500) | PIO-2? | Unknown | ? | ? | ? | ? | N | ? |
-| [QDI Vision 6500](#qdi-vision-6500) | PIO-3 | Software | 7659 | 6863 | 0.33 | +29% | N | Ext |
-| [QDI Vision 6580](#qdi-vision-6580) | PIO-4 | Software | 10143 | 10109 | 0.20 | +59% | +20% | ? |
-| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails | ? |
-| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% | ? |
-| [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N | ? |
-| [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N | ? |
-| [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N | ? |
-| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N | Ext |
-| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N | ? |
-| [UMC UM8672F](#umc-um8672f) | PIO-3 | Software | 6076 | 5556 | 0.34 | +32% | N | Ext |
-| [VIA VT82C496G](#via-vt82c496g) | MWDMA | Software |  |  |  | ? | Y | ? |
-| [VIA VT83C461](#via-vt83c461) | PIO-4 | Software | 12951 | 10990 | 0.43 | +88% | +45% | Ext |
-| [Winbond W83759AF](#winbond-w83759af) | PIO-3 | Software | 5759 | 5297 | 0.37 | +49% | Fails | Ext |
-| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N | ? |
+| Name | PIO | Config | Read § | Write § | Latency § | 32-bit | Prefetch |
+|---|---|---|---|---|---|---|---|
+| [Adaptec AIC-25PC10](#adaptec-aic-25pc10) | MWDMA | Software |  |  |  | ? | Y |
+| [ADD2 DW729](#add2-dw729) | PIO-3 | Software | 6640 | 5523 | 0.36 | N/A † | Fails |
+| [Appian ADI/2](#appian-adi2) | PIO-4 | Software | 9106 | 10165 | 0.41 | +52% | Y |
+| [Atronics IDE-2015PL](#atronics-ide-2015pl) | PIO-4 | Software | 7480 | 7124 | 0.35 | +421% ‡ | N |
+| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N |
+| [CMD PCI0640B](#cmd-pci0640b) | PIO-4 | Software | 10021 | 9441 | 0.40 | +90% † | Y |
+| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N |
+| [GoldStar GM82C711](#goldstar-gm82c711) | PIO-2 | Jumper | 5169 | 4676 | 0.37 | +25% | N |
+| [GoldStar GM82C712](#goldstar-gm82c712) | PIO-2 | Jumper | 5082 | 4634 | 0.38 | +25% | N |
+| [Holtek HT6560A](#holtek-ht6560a) | PIO-4 | Both | 9213 | 8671 | 0.43 | +46% | Y |
+| [Holtek HT6560B](#holtek-ht6560b) | PIO-4 | Both | 7618 | 9249 | 0.45 | +50% | Y |
+| [Lion 3+](#lion-3) | PIO-4 | Both | 8632 | 11799 | 0.33 | +56% | N |
+| [Mach Speed GTK6189](#mach-speed-gtk6189) | PIO-1? | None |  |  |  | ? | N |
+| [OPTI 82C611](#opti-82c611) | PIO-3 | Both |  |  |  | ? | N |
+| [OPTI 82C611A](#opti-82c611a) | PIO-4 | Both | 12292 | 11411 | 0.20 | +89% | +36% |
+| [Opus Op VIC1](#opus-op-vic1) | PIO-2? | Software |  |  |  | ? | N |
+| [Opus Op VIC3](#opus-op-vic3) | PIO-2? | Software |  |  |  | ? | N |
+| [PiC 1288A-125](#pic-1288a-125) | PIO-2 | Jumper | 3552 | 3243 | 0.62 | N/A | N |
+| [Promise PDC-20230b](#promise-pdc-20230b) | PIO-3 | Jumper | 4262 | 4132 | 0.39 | -2% † | N |
+| [Promise PDC-20230c](#promise-pdc-20230c) | PIO-4 | Software | 9956 | 8566 | 0.19 | +48% | N |
+| [Promise PDC-20630](#promise-pdc-20630) | MWDMA | Software | 11721 ⹋ | 9665 ⹋ | 0.20 | +28% | N |
+| [QDI Vision 5500](#qdi-vision-5500) | PIO-2? | Unknown | ? | ? | ? | ? | N |
+| [QDI Vision 6500](#qdi-vision-6500) | PIO-3 | Software | 7659 | 6863 | 0.33 | +29% | N |
+| [QDI Vision 6580](#qdi-vision-6580) | PIO-4 | Software | 10143 | 10109 | 0.20 | +59% | +20% |
+| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails |
+| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% |
+| [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N |
+| [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N |
+| [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N |
+| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N |
+| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N |
+| [UMC UM8672F](#umc-um8672f) | PIO-3 | Software | 6076 | 5556 | 0.34 | +32% | N |
+| [VIA VT82C496G](#via-vt82c496g) | MWDMA | Software |  |  |  | ? | Y |
+| [VIA VT83C461](#via-vt83c461) | PIO-4 | Software | 12951 | 10990 | 0.43 | +88% | +45% |
+| [Winbond W83759AF](#winbond-w83759af) | PIO-3 | Software | 5759 | 5297 | 0.37 | +49% | Fails |
+| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N |
 
 § Measured on OPTi 495sx MV008 Motherboard, fastest RAM, AMD 486DX4-133Mhz, 33 MHz VL bus
 
