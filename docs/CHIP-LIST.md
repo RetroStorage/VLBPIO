@@ -220,7 +220,6 @@ What the chips take:
 Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, its timing registers, and how VLBPIO sets it.
 
 - **Detection:** the probes VLBPIO, IDETEST and HardTime share, in the order they run (run 1 to 16). Only one VL-bus IDE controller is ever fitted, so the scan stops at the first match. A chip with no probe is picked by hand from the card list in IDETEST and HardTime.
-- **Internal strobes:** whether the chip times the IDE strobes from a clock of its own (Yes), or by counting VL-bus clocks (No), so that the same setting runs faster on a faster bus. VLBPIO works its levels out from the measured bus clock either way. "No?" is from the 33.3 MHz timing alone: a step of exactly one bus clock per count, which a 33.3 MHz clock on the card would also give.
 - **How VLBPIO sets it:** level 0 is the slowest setting, levels 1–4 are PIO 1–4 worked out from the measured bus clock (at 33 MHz 5 + 8, 4 + 4, 3 + 3 and 3 + 1 clocks of active + recovery), and level 5 the fastest the chip takes. Each chip clamps these to its own range, given in its section.
 - **Jumper tables:** the time is a whole 16-bit data-port read as IDETEST measures it on the 33.3 MHz test board, and the bus clocks are that time at 30 ns a clock. The IDE cycle itself is shorter, by an overhead that isn't known. A value with ~ is an estimate.
 
@@ -230,7 +229,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** Not seen yet
 - **Fastest mode:** MWDMA-2
 - **IORDY:** Yes
-- **Internal strobes:** Yes
 - **Config method:** Software
 - **Notes:** The AIC-25PC10 seems to have additional functionality. Its DMA is on the IDE cable only: the driver sends READ/WRITE DMA, but the CPU still moves the data through the data port
 - **Detection:** the ADI/2 probe (`adi2`):
@@ -260,7 +258,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Earliest observed Fab date:** Late 93
 - **IDE ports:** 2 on the chip. On the one card known (a multi-I/O card), both 40-pin headers sit beside the chip: IDE0 at the card's edge and IDE1 next to the chip. Seen from the solder side, pins 1–20 of the two headers (reset and the data lines) are joined pin for pin, and pins 21–40 (strobes, address, chip selects, interrupt) each have their own traces: one shared data bus and two channels' control lines, so IDE1 is the chip's own second channel, not a separate ISA port. A device on IDE1 stops every drive being found, on IDE0 as well, with the original MR BIOS too: probably it drives the shared data bus while its channel is off. No register that turns that channel on is known, nor any timing for it. `JP22`–`JP25`, a 2 × 4 block beside the chip, has no pins fitted
 - **Fastest mode:** PIO-3
-- **Internal strobes:** No: each count of its timing registers is one VL-bus clock, 30 ns at 33.3 MHz and 40 ns at 25 MHz (every setting timed at both)
 - **Config method:** Software
 - **Other names:** Dataworld DW729
 - **Detection:** probe run 6 of 16.
@@ -293,7 +290,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1 on VL-bus. The card's second connector is labelled "ISA IDE": a plain ISA port the chip doesn't time, so there is no secondary timing to set
 - **Fastest mode:** PIO-4
 - **IORDY:** Yes
-- **Internal strobes:** No?: each count of its timing registers measured one VL-bus clock (30 ns) at 33.3 MHz; not yet run at another bus speed
 - **Config method:** Software
 - **Other names:** ALi M5213; CL-PD7220; AIC-25VL01; AIC-25VL06
 - **Detection:** probe run 2 of 16.
@@ -333,7 +329,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Other names:** DTC 803
 - **IDE ports:** 2 (primary and secondary)
 - **Fastest mode:** PIO-4
-- **Internal strobes:** No: the vendor driver has a table for each bus clock (25, 33, 40, 50 MHz), and each count measured one VL-bus clock (30 ns) at 33.3 MHz in 32-bit transfers (16-bit ones ignore the setting)
 - **Config method:** Software
 - **Detection:** probe run 15 of 16. It's a weak test, since any latch at these ports could pass it.
   - **Ports:** index `E0h` / data `E4h` first, then index `B0h` / data `B4h`.
@@ -405,7 +400,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 2 on the chip, but only 1 in VLB mode: the chip's second port isn't available on VL-bus. A card's second connector (labelled "ISA IDE" on the card tested) is a plain ISA port the chip doesn't time
 - **Fastest mode:** PIO-4
 - **IORDY:** Yes
-- **Internal strobes:** No: it counts VL-bus clocks. The data sheet gives its timing in clocks of its bus, and every setting took the same number of clocks at a 25 MHz bus (40 ns each) as at 33.3 MHz (30 ns), on the same CF card
 - **Config method:** Software
 - **Notes:** The chip has five hardware flaws:
   - **Shared data and status FIFO.** Disk data and the IDE status registers share a single buffer. Interrupts during reads can make the CPU mistake data bytes for status bytes (and the reverse), scrambling transfers
@@ -513,7 +507,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Earliest observed Fab date:** Late 94
 - **IDE ports:** 1: the card has one connector, so it has no second channel to set
 - **Fastest mode:** PIO-4
-- **Internal strobes:** No: it counts VL-bus clocks. Every setting took the same number of clocks at a 25 MHz bus (40 ns each) as at 33.3 MHz (30 ns), on the same CF card
 - **Config method:** Jumper + Software
 - **Detection:** probe run 8 of 16 (the `holtek` probe, shared with the HT6560B).
   - **Test:** four rounds of `out 3E6h,00h` then `in 3E6h`.
@@ -543,7 +536,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 2
 - **Fastest mode:** PIO-4
 - **IORDY:** Yes
-- **Internal strobes:** No: it counts VL-bus clocks. Every setting took the same number of clocks at a 25 MHz bus (40 ns each) as at 33.3 MHz (30 ns), on the same CF card
 - **Config method:** Jumper + Software
 - **Detection:** probe run 8 of 16 (the `holtek` probe).
   - **Test:** four rounds of `out 3E6h,00h` then `in 3E6h`.
@@ -573,7 +565,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Earliest observed Fab date:** Mid 95
 - **IDE ports:** 2
 - **Fastest mode:** PIO-4
-- **Internal strobes:** No: its timing registers count VL-bus clocks. Every setting took the same number of clocks at 25 and 33.3 MHz (a 16-bit read the cycle + 8.6 clocks, a write the cycle + 1.6), so the times in ns grew by the ratio of the clocks
 - **Config method:** Jumper + Software
 - **Detection:** probe run 9 of 16.
   - **Config window:** with interrupts off, read `1F3h`, `1F2h`, `3F6h` twice and `1F2h` twice; then `1F0h` is an index port and `1F1h` a data port. A read of `1F5h` closes the window.
@@ -623,7 +614,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1 accelerated. A card's second connector is a plain ISA port the chip doesn't time
 - **Fastest mode:** PIO-4
 - **IORDY:** Card
-- **Internal strobes:** No: it counts VL-bus clocks. The data book gives its timing in bus clocks, and every setting took the same number of clocks at a 25 MHz bus (40 ns each) as at 33.3 MHz (30 ns), on the same CF card, 16- and 32-bit, with prefetch off and on
 - **Config method:** Jumper + Software
 - **Notes:** MR BIOS V1.60 for the OPTi 495XLC (build `OPTI4BH`) finds this chip at POST and programs it from its "VL-Bus IDE & Local-Bus IDE Controller Configuration" screen: External Jumper or Selectable Rate per drive, a rate in MB/S, and the LRDY wait state.
 - **Detection:** probe run 11 of 16.
@@ -748,7 +738,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1
 - **Fastest mode:** PIO-4
 - **IORDY:** Yes
-- **Internal strobes:** No: it counts VL-bus clocks. Its clocks per speed depend on a bus-clock bit, each measured one VL-bus clock (30 ns) at 33.3 MHz, and every setting took 1.33 times as long at a 25 MHz bus (33.3 / 25) on another card of the same CF model
 - **Config method:** Software
 - **Other names:** VG3, TurboChip C
 - **Detection:** probe run 12 of 16 (the `promise` probe, shared with the PDC20630).
@@ -793,7 +782,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1 on VL-bus. No card with a second port the chip times is known: a card's second connector is a plain ISA port, so there is no secondary timing to set
 - **Fastest mode:** WDMA2
 - **IORDY:** Yes
-- **Internal strobes:** No: it counts VL-bus clocks, as the PDC-20230c: every setting took 1.33 times as long at a 25 MHz bus as at 33.3 MHz (33.3 / 25)
 - **Config method:** Software
 - **Other names:** VG4
 - **Notes:** READ/WRITE DMA (`C8h`/`CAh`) enables MWDMA to the chip, but data still moves to memory by PIO from `1F0h`. MWDMA runs very slowly with many PATA-to-SATA adapters, and it failed on some very compatible CompactFlash cards
@@ -828,7 +816,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Earliest observed Fab date:** Mid 93
 - **IDE ports:** 1
 - **Fastest mode:** PIO-3
-- **Internal strobes:** No: a strap for a VL bus at or under 33 MHz changes how its register decodes, and each count of its timing registers measured one VL-bus clock (30 ns) at 33.3 MHz; not yet run at another bus speed
 - **Config method:** Software
 - **Detection:** probe run 1 of 16. Read only.
   - **Ports:** the config register at `31h`, then `B1h`.
@@ -853,7 +840,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 2
 - **Fastest mode:** PIO-4
 - **IORDY:** Card
-- **Internal strobes:** No?: each count of its timing registers measured one VL-bus clock (30 ns) at 33.3 MHz; not yet run at another bus speed
 - **Config method:** Software
 - **Notes:** PIO timing based on bus clock makes the controller less robust on some systems
 - **Detection:** the QD6500's probe; the upper nibble is `A0h` or `50h`.
@@ -878,7 +864,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1
 - **Fastest mode:** PIO-3
 - **IORDY:** Yes
-- **Internal strobes:** No?: each wait state measured two VL-bus clocks (60 ns) at 33.3 MHz; not yet run at another bus speed
 - **Config method:** Software
 - **Notes:** 83C601 has newer fab dates than the 83C611.
 - **Other names:** Might also work as a PCI controller PCI ID `1039:0601`
@@ -891,7 +876,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1
 - **Fastest mode:** PIO-3
 - **IORDY:** Yes
-- **Internal strobes:** No?: each wait state measured two VL-bus clocks (60 ns) at 33.3 MHz; not yet run at another bus speed
 - **Config method:** Software
 - **Notes:** Older than the 83C601
 - **Other names:** Driver banner says "VL/PCI-IDE"; the PCI check is unused
@@ -963,7 +947,6 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Earliest observed Fab date:** Mid 93
 - **IDE ports:** 1
 - **Fastest mode:** PIO-3
-- **Internal strobes:** No: its jumper list gives other settings for a 50 MHz bus to reach the same times, so it counts bus clocks
 - **Config method:** Jumper
 - **Config Jumpers:** each drive has a JPC setting (JPC3–JPC0), the active time, and a JPR setting (JPR3–JPR0), the recovery; the cycle is the two added. All on pins 2&3 is the fastest, the card's "Best speed: AT:3 RT:4". IDETEST asks for JPC, then JPR, each 0–F drawn slowest first, and logs them as "JPC 3 (6T), JPR 3 (7T)".
 
@@ -1043,7 +1026,6 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Earliest observed Fab date:** Late 94
 - **IDE ports:** 1
 - **Fastest mode:** PIO-3
-- **Internal strobes:** No: it counts VL-bus clocks. The vendor driver's tables go by bus clock, each step of a nibble measured one VL-bus clock (30 ns) at 33.3 MHz, and every 16-bit read took 1.33 times as long at a 25 MHz bus as at 33.3 MHz (33.3 / 25), on the same CF card
 - **Config method:** Software
 - **Other names:** UM82C872F
 - **Detection:** probe run 7 of 16.
@@ -1120,7 +1102,6 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **IDE ports:** 2
 - **Fastest mode:** PIO-4
 - **IORDY:** Yes
-- **Internal strobes:** No: it counts VL-bus clocks. Timed at 25, 33.3 and 40 MHz, every setting took the same number of bus clocks
 - **Config method:** Software
 - **Notes:** Has a BIOS / AV140 / AV150 / AV300
 - **Detection:** probe run 3 of 16.
@@ -1155,7 +1136,6 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **IDE ports:** 2
 - **Fastest mode:** PIO-3
 - **IORDY:** Yes
-- **Internal strobes:** No: register 81h bit 6 tells it the bus is over 33 MHz, and each count of its timing registers measured one VL-bus clock (30 ns) at 33.3 MHz. The vendor's install utility (INSTALL.EXE 1.38) measures the bus clock through the chip: it times data-port reads at `88h` = `00h` and `A0h`, 6 clocks apart, and picks one of five speed tables for 20, 25, 30, 40 or 50 ns clocks. Not yet run at another bus speed
 - **Config method:** Software
 - **Notes:** software speed config and "advanced mode". Might support PIO 4; "A" version is software configurable
 - **Other names:** DTC 2278E Rev W.
