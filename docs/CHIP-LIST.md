@@ -248,7 +248,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - The ADI/2 and AIC-25VL01 have no DMA path: FLEXIDRV.SYS rejects the DMA switches on them.
 
 | Mode | FLEXIDRV's times, active / cycle (ns) | At 33 MHz, active + recovery clocks | Register byte | SET FEATURES value |
-|---|---|---|---|
+|---|---|---|---|---|
 | Multiword DMA 0 | 240 / 480 | 8 + 8 | `88h` | `20h` |
 | Multiword DMA 1 | 80 / 150 | 3 + 2 | `32h` | `21h` |
 | Multiword DMA 2 | 75 / 120 | 3 + 1 | `31h` | `22h` |
@@ -272,7 +272,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** written only, with no `85h` before them: the register number to base, the value to base+1. Each burst ends with `06h` to base.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `80h`–`83h` | | Drive 0 read, drive 0 write, drive 1 read, drive 1 write (the driver's `R/` and `W/` per drive): the primary's two drives. No secondary timing is known |
 | | 7–4 | Recovery clocks − 1 |
 | | 3–0 | Active clocks − 1 |
@@ -307,7 +307,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** write the chip's ID to the ID port before each access, then the register number to base+4; the value is at base+8.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | 1 | 0 | Chip enabled |
 | | 2, 3 | LRDY in T2 for reads, writes (else 1 wait state minimum) |
 | | 4 | Read ahead always active |
@@ -350,7 +350,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** one pair per channel, through the same index/data pair. IDETEST reads them back.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `00h` | 7 | IORDY on (primary) |
 | | 5 | Use the programmed timing. Clear: the chip's slow default, about 29 clocks |
 | | 4–0 | Count: part of the cycle, probably active |
@@ -366,7 +366,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - Register `01h` gets the table's second byte.
 
 | Table (`00h` `01h`) | 25 MHz | 33 MHz | 40 MHz | 50 MHz |
-|---|---|---|---|
+|---|---|---|---|---|
 | Default (PIO 0–2) | `04h` `0Ch` | `07h` `11h` | `0Dh` `1Dh` | `0Dh` `1Dh` |
 | PIO 3 | `00h` `04h` | `03h` `08h` | `02h` `06h` | `03h` `08h` |
 | PIO 4 | `00h` `04h` | `01h` `05h` | `01h` `05h` | `03h` `07h` |
@@ -391,7 +391,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - IDETEST asks for the bus jumpers first (0: IORDY on, bus 33 MHz or slower; 1: IORDY off, 33 MHz or slower; 2: IORDY on, 40/50 MHz; 3: IORDY off, 40/50 MHz), then the speed, 3 (fastest) to 0, logged as "Mode 3 (240ns)" and so on.
 
 | Mode (label) | JP3 | JP4 | 16-bit word, ns | Bus clocks |
-|---|---|---|---|
+|---|---|---|---|---|
 | 3, 240 ns (fastest) | 1&2 | 1&2 | 442 | 15 |
 | 2, 383 ns | 1&2 | 2&3 | ~610 | ~20 |
 | 1, 500 ns | 2&3 | 1&2 | 743 | 25 |
@@ -423,7 +423,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** through the index/data pair (PCI0640B data sheet, Rev 1.4, Oct 1994).
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `50h` | 5 | Port pair: clear = `178h`, set = `78h` |
 | | 1–0 | Revision |
 | `51h` | 6, 7 | Read ahead off for drive 0, 1. With read ahead on, 32-bit works in READ/WRITE SECTORS, but moves only 16 bits in IDENTIFY and WRITE BUFFER; with it off, 32-bit moves only 16 bits in every command |
@@ -455,7 +455,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Config Jumpers:** W5 adds a wait state for a bus over 33 MHz: pins 1–2 for a 33 MHz bus, pins 2–3 (its 50 MHz position, the list's 50 MHz column) for over 33 MHz. IDETEST asks for W5 (0: bus 33 MHz or slower, 1: over 33 MHz), then the setting 0–F, drawn as W1–W4 in two rows of eight, slowest first, with the card's speeds at 33 and 50 MHz (0, D and E marked estimated).
 
 | Setting | W1 | W2 | W3 | W4 | 33 MHz (KB/s) | 50 MHz (KB/s) | 33 MHz cycle (clocks) | 33 MHz cycle (ns) | 50 MHz cycle (clocks) | 50 MHz cycle (ns) | W5 on, 33 MHz bus (ns, est.) | Drive needs, 33 / 50 MHz |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0 (not listed) | 2–3 | 2–3 | 2–3 | 2–3 | 3200 (est.) | 2500 (est.) | 21 | 630 | 40 | 800 | 1200 | PIO 0 / PIO 0 |
 | 1 | 2–3 | 2–3 | 1–2 | 2–3 | 3300 | 2600 (est.) | 20 | 600 | 38 | 760 | 1140 | PIO 0 / PIO 0 |
 | 2 | 2–3 | 1–2 | 2–3 | 2–3 | 3500 | 2800 (est.) | 19 | 570 | 36 | 720 | 1080 | PIO 1 / PIO 0 |
@@ -491,7 +491,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Config Jumpers:** IDETEST draws JP2–JP4 for each setting and logs the setting number.
 
 | Setting | JP2 | JP3 | JP4 | 16-bit word, ns | Bus clocks |
-|---|---|---|---|---|
+|---|---|---|---|---|---|
 | 7 (slowest) | 1&2 | 1&2 | 1&2 | 740 (measured) | 25 |
 | 6 | 1&2 | 1&2 | 2&3 | ~710 | ~24 |
 | 5 | 1&2 | 2&3 | 1&2 | ~680 | ~23 |
@@ -523,7 +523,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - **Sequence:** four reads of `3E6h`, the config byte to `3E6h`, the timing byte to `1F6h`, then a read of `1F7h`; `A0h` to `1F6h` afterwards.
 
 | Byte | Bits | Meaning |
-|---|---|
+|---|---|---|
 | Config (`3E6h`) | 0 | Set = primary channel (`1F0h`); clear moves the one connector to `170h` |
 | | 1 | Set = no prefetch |
 | | 2 | Normally set |
@@ -555,7 +555,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** write only, the same sequence as the HT6560A (HT6560B data book; Linux pata_legacy 5.15 agrees).
 
 | Byte | Bits | Meaning |
-|---|---|
+|---|---|---|
 | Config (`3E6h`) | 0 | PSPORT: 0 = primary |
 | | 2 | FIFOEN: posted writes |
 | | 5 | PFTCH: prefetch |
@@ -582,7 +582,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** through the config window. What each nibble counts is taken from the vendor driver's tables, not a data sheet.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | 0, 1 | 7–4 | Drive 0, 1: 16 − active clocks |
 | | 3–0 | 16 − recovery clocks |
 | 2, 3 | | Set by the main driver by bus class, the same value to both (`CCh` at the slowest class to `33h` at the fastest): probably the second port's drives 0, 1, set to the class's mode-0 value since the driver doesn't know those drives. Not yet confirmed |
@@ -634,7 +634,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** in config mode (OPTi 82C611A Data Book 1.0, 1995). Linux pata_legacy 5.15 uses the same sequence.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `1F0h` | 7–4 | Read: command pulse − 1 clocks (1–16) |
 | | 3–0 | Read: recovery − 2 clocks (2–17) |
 | `1F1h` | | Write timing, as `1F0h` |
@@ -708,7 +708,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - IDETEST asks for JP10 and JP2 together (0: IORDY on, 40/50 MHz; 1: IORDY on, 33 MHz or slower; 2: IORDY off, 40/50 MHz; 3: IORDY off, 33 MHz or slower), then the speed 0–3.
 
 | Speed | JP3 | JP12 | JP2 on 33 MHz or slower (ns / clocks) | JP2 on 40/50 MHz (ns / clocks) |
-|---|---|---|---|
+|---|---|---|---|---|
 | 0 (fastest) | 1&2 | 1&2 | 953 / 32 | not run |
 | 1 | 1&2 | 2&3 | 1,490 / 50 | 832 / 28 |
 | 2 | 2&3 | 1&2 | not run | not run |
@@ -729,7 +729,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Config Jumpers:** two 3-pin headers side by side; IDETEST draws them and logs "setting 0" and so on.
 
 | Setting | Left cap | Right cap | 16-bit word, ns | Bus clocks |
-|---|---|---|---|
+|---|---|---|---|---|
 | 0 (slowest) | top two pins | top two pins | 622 | 21 |
 | 1 | bottom two | top two | 622 | 21 |
 | 2 (fastest) | bottom two | bottom two | 442 | 15 |
@@ -763,7 +763,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** in config mode.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `1F2h` | 6 | Both drives at the chip's maximum speed (Soucek) |
 | `1F3h` | 2–0 | Master speed, 0 (slowest) to 7 |
 | | 5–3 | Slave speed |
@@ -836,7 +836,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** one timing register for both drives, at `30h` or `B0h` (Petr Soucek's QD6500 page, Linux qd65xx).
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | Config (`31h`/`B1h`) | 7–4 | ID: `Ch` |
 | | 0 | IDE at `1F0h` (else `170h`) |
 | | 1 | Base `B0h` (else `30h`) |
@@ -860,7 +860,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** at base (`30h` or `B0h`), base+2 and base+3 (Petr Soucek's QD6580 page, Linux qd65xx).
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | Base, base+2 | 7–4 | 15 − recovery clocks |
 | | 3–0 | 17 − active clocks |
 | Base+3 (control) | 0 | Set (jumper JP5): secondary channel off, and the two registers are the primary's master and slave. Clear: base is the primary channel and base+2 the secondary, each for both drives |
@@ -902,7 +902,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** written only, through `1F2h` after the unlock and the `F3h` handshake, with reads of `1F2h` between the bytes:
 
 | Byte | Bits | Meaning |
-|---|---|
+|---|---|---|
 | 1 | 3–0 | Primary channel wait states, 0 fastest to 7 slowest |
 | | 7–4 | Secondary channel wait states |
 | 2 | | `B5h` from the 83C611's driver, followed by bytes 3 and 4. The 83C601's driver (S134XM1.SYS 2.0) writes `F5h` and stops there, for the primary channel, and so does Tyan's second-channel driver (T507P.SYS 1.1). So `F5h` is a complete sequence of its own, not a second-channel switch; what bit 6 does isn't known |
@@ -933,7 +933,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** in the setup window.
 
 | Port | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `102h` | 0 | IDE on |
 | `104h` | | Speed: `69h` Normal, `67h` Medium, `63h` Fast |
 
@@ -970,7 +970,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 JPC, the active time (ACT = JPC + 3 clocks):
 
 | Hex | JPC3 | JPC2 | JPC1 | JPC0 | ACT (clocks) | 25 MHz (ns) | 33 MHz (ns) | 40 MHz (ns) | 50 MHz (ns) |
-|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|
 | 0 | 2–3 | 2–3 | 2–3 | 2–3 | 3 | 120 | 90 | 75 | 60 |
 | 1 | 2–3 | 2–3 | 2–3 | 1–2 | 4 | 160 | 120 | 100 | 80 |
 | 2 | 2–3 | 2–3 | 1–2 | 2–3 | 5 | 200 | 150 | 125 | 100 |
@@ -991,7 +991,7 @@ JPC, the active time (ACT = JPC + 3 clocks):
 JPR, the recovery time (REC = JPR + 4 clocks):
 
 | Hex | JPR3 | JPR2 | JPR1 | JPR0 | REC (clocks) | 25 MHz (ns) | 33 MHz (ns) | 40 MHz (ns) | 50 MHz (ns) |
-|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|
 | 0 | 2–3 | 2–3 | 2–3 | 2–3 | 4 | 160 | 120 | 100 | 80 |
 | 1 | 2–3 | 2–3 | 2–3 | 1–2 | 5 | 200 | 150 | 125 | 100 |
 | 2 | 2–3 | 2–3 | 1–2 | 2–3 | 6 | 240 | 180 | 150 | 120 |
@@ -1022,7 +1022,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Config Jumpers:** JP1/1, JP1/2 and JP1/3, each closed or open. Times are in bus clocks (T); the ns and KB/s columns take T = 30 ns (a 33 MHz VL bus), and the ceiling is one 16-bit word per cycle, before any CPU or driver overhead. IDETEST numbers the settings 0 (slowest) to 7 (fastest), with the cycle time at 33 and 50 MHz, and logs them as "5T/9T (7)" and so on.
 
 | Speed rank | JP1/1 | JP1/2 | JP1/3 | Active (T) | Cycle (T) | Recovery (T) | Active, 33 MHz (ns) | Cycle, 33 MHz (ns) | Ceiling, 33 MHz (KB/s) |
-|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|
 | 1 (fastest) | Closed | Closed | Open | 5 | 9 | 4 | 150 | 270 | 7407 |
 | 2 | Open | Closed | Open | 9 | 13 | 4 | 270 | 390 | 5128 |
 | 3 | Closed | Open | Closed | 10 | 14 | 4 | 300 | 420 | 4762 |
@@ -1055,7 +1055,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Timing registers:** through the index/data pair, after the unlock.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `D0h`–`D3h` | 7–4 | Primary drive 0, 1, secondary drive 0, 1: active = bits + 3 clocks |
 | | 3–0 | Recovery = bits + 4 clocks |
 | `D4h` | 3, 2 | Primary, secondary channel on |
@@ -1072,7 +1072,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
   - Then `A5h` locks the chip. No prefetch or posted-write bit.
 
 | Speed | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `D0h` byte | `FFh` | `CBh` | `C0h` | `58h` | `36h` | `33h` | `23h` | `22h` | `21h` | `11h` | `10h` | `00h` |
 | `D6h` nibble | `Fh` | `Bh` | `2h` | `2h` | `2h` | `1h` | `1h` | `1h` | `1h` | `1h` | `1h` | `1h` |
 | `DCh` field | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 1 | 1 | 1 |
@@ -1093,7 +1093,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Timing registers:** through the index/data pair (the Award 04/08/97-VT496G BIOS).
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `00h` | 7–4 | Revision: `7h` or `9h` |
 | `71h` | 0 | IDE on |
 | | 4 | VLIDE Prefetch ReadBuffer (the BIOS sets it only at 33 MHz or slower) |
@@ -1132,7 +1132,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Timing registers:** through the index/data pair while open.
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `01h` | 4 | Read ahead (as on the ADI/2) |
 | | 5 | Command monitoring |
 | `02h` | | A block-mode nibble per drive |
@@ -1171,7 +1171,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Timing registers:** index base+4, data base+8 (W83759A data sheet, May 1995). The data sheet puts the config ports at `1B4h`/`1B8h` or `134h`/`138h` (strap IDD0).
 
 | Register | Bits | Meaning |
-|---|---|
+|---|---|---|
 | `80h` | 7 | ADV strap: set = advanced (software) mode |
 | `81h` | 7 | Advanced (W83759A) mode: software timing, not the jumpers |
 | | 6 | VL-bus over 33 MHz (Linux: 50 MHz); the SP1 strap |
@@ -1212,7 +1212,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **Config Jumpers:** JP4 (2-pin, away from JP1) closed for IOCHRDY. JP1/3 is the bus speed (the SP1 strap): pins 1&2 for 50 MHz, 2&3 for 33 MHz. IDETEST asks for JP4 and JP1/3 together (0: IORDY on, 40/50 MHz; 1: IORDY on, 33 MHz or slower; 2: IORDY off, 40/50 MHz; 3: IORDY off, 33 MHz or slower), then the cycle time, 0 (600 ns) to 3 (240 ns).
 
 | Cycle (label) | JP1/4 | JP1/5 | JP1/3 on 50 MHz (ns / clocks) | JP1/3 on 33 MHz (ns / clocks) |
-|---|---|---|---|
+|---|---|---|---|---|
 | 600 ns (slowest) | 1&2 | 1&2 | 1,133 / 38 | 1,133 / 38 |
 | 500 ns | 2&3 | 1&2 | 1,012 / 34 | not run |
 | 400 ns | 1&2 | 2&3 | 805 / 27 | not run |
