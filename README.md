@@ -13,6 +13,8 @@ DOS tools for VL-bus IDE controllers.
 
 [docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock.
 
+[docs/TIMING.md](docs/TIMING.md) has the timing registers and switches of every chip and driver, and the data-port waits measured with HARDTIME. [docs/CHIP-TESTING.md](docs/CHIP-TESTING.md) has the test runs, card by card.
+
 ## Chips
 
 VIA VT83C461 and VT82C496G, QDI QD6500 and QD6580, Winbond W83759A, Holtek HT-6560A and HT-6560B, OPTi 82C611/611A, Dataworld ADD2, Appian ADI/2, Lion3+, CMD PCI-0640, Promise PDC20230-C and PDC20630, SiS VL-IDE, UMC UM8672F, VIC-X, ATronics 2015PL and SiS 85C407. Cards set only by jumpers are covered by IDETEST's questions.
