@@ -9,6 +9,8 @@ DOS tools for VL-bus IDE controllers.
 | [IDETEST](idetest/) | Reports the system, the controller and the drives, then tests the disk on the IDE ports, without INT 13h. Writes a log and a CSV row | [README](idetest/README.md), [IDETEST.TXT](idetest/IDETEST.TXT) |
 | [HARDTIME](hardtime/) | Times the data port at every setting a chip takes (16/32-bit, read/write, prefetch off/on) into a CSV | [README](hardtime/README.md), [HARDTIME.TXT](hardtime/HARDTIME.TXT) |
 
+[`deploy/`](deploy/) has the programs ready to copy to the DOS PC: the three EXEs and their manuals.
+
 `common/` holds the code the three share: the chip probes and timing readouts (`detect.c`), the system, BIOS and drive reports, and the screen and log output.
 
 [docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock.

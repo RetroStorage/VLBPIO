@@ -1,0 +1,519 @@
+IDETEST - IDE report and disk write/verify/speed tester, 16-bit ISA and VL-bus
+==============================================================================
+
+IDETEST reports the machine, its BIOS, its IDE drives and the IDE
+controller, on the 16-bit ISA bus or the VL-bus. It then checks that a
+drive on that controller stores data correctly with the current settings,
+and measures how fast it is.
+
+It finds a VL-bus controller with the same chip-detection sequences the
+vendors' own DOS drivers use; there is no PCI scan. By default the test
+writes a file through DOS on drive C: (or the drive given), reads it back
+several times and checks it. With /RAW it does the same straight on the
+IDE ports, into sectors no file uses.
+
+It is meant for comparing timing settings against each other: a driver's
+switches, a card's jumpers, or VLBPIO's levels.
+
+  - Disk benchmarks go through INT 13h, so each driver's or BIOS's handler
+    changes the result. /RAW works on the IDE ports and leaves the handler
+    out.
+  - Each run writes its test area once only (8 MB by default with /RAW),
+    to spare old drives and CF cards.
+  - It reads back the chip's timing, times the data port 16-bit and
+    32-bit, and writes and verifies at each setting.
+  - Each run can add a row to a CSV file (/CSV), ready for a database.
+
+IDETEST runs on any PC from an 8088 up. It uses REP INSW on a 186 or later
+and 32-bit transfers on a 386 or later, only where it finds them.
+
+
+16-BIT ISA AND VL-BUS
+---------------------
+
+On a VL-bus card IDETEST finds the chip, reads its timing and tests the
+drive. On a 16-bit ISA IDE card, or a motherboard's own ISA IDE port,
+everything works but the chip part:
+
+  - The report, the file test, /RAW and the tests on the ports run on any
+    ATA drive at 1F0h, 170h, 1E8h or 168h.
+  - The VLB IDE controllers section finds no chip, and /PROBE exits with
+    2.
+  - The probes still run, and some of them (class X) write to ports
+    another ISA card might use. /SAFE leaves those out; /NOPROBE runs no
+    probe at all.
+  - With /CSV, pick "ISA IDE card" from the list. With no chip timing to
+    read, the row gets an estimate from the data port's time.
+  - On the ISA bus the data port, and so the Estimate line, usually
+    reaches PIO 2 at most: that is the bus's limit, not the drive's.
+  - 8-bit XT-IDE cards (at 300h and the like) aren't on the standard
+    ports: only the file test reaches them, through DOS.
+  - On an 8086 or 286 the System section stops after the CPU line: the
+    rest needs a 386.
+
+
+USAGE
+-----
+
+  IDETEST [drive] [MB] [passes] [options]
+
+  drive        Drive letter for the file test (default C). "D" or "D:".
+  MB           Size of the test file in MB, 1-2047 (default 30). With
+               /RAW or /BLANK: the size of the test area (default 8); the
+               area found may be smaller.
+  passes       Read passes after the one write (default 5).
+
+Tests:
+
+  /PROBE       The report only, from System to VLB IDE controllers, with
+               the controller's timing. No test runs. The IDE ports are
+               read and probed even under Windows.
+  /RAW         The raw test instead of the file test: straight to the IDE
+               ports, into unpartitioned space or free FAT16 clusters. No
+               file system structure is written. Not under Windows.
+  /BLANK       The raw test, and a disk with no partition table may be
+               written (see "The raw test").
+  /Y           Don't ask before the raw write test.
+  /SINGLE      The raw test with READ/WRITE SECTORS (one sector per DRQ)
+               even when the drive has multiple mode.
+  /DMA:ON|OFF  Multiword DMA in the raw test, on a Promise PDC20630 only.
+               Off by default.
+  /NOFREEZE    Don't send SECURITY FREEZE LOCK before the write test.
+
+  If the drive letter has no file system DOS can use, IDETEST asks: R for
+  the raw test (as /RAW), B for the raw test on a blank disk (as /BLANK),
+  Q to stop.
+
+Probes:
+
+  /SAFE        Only the probes that read, or that use the IDE ports'
+               own config sequences (classes R and I), and only the
+               primary and secondary channels.
+  /ONLY:name   Run only that probe. /ONLY:? lists the probes in the order
+               they run. With /PROBE it also leaves out the System, BIOS,
+               IDE controllers and Drives sections.
+  /NOSTOP      Keep probing after the first match.
+  /NOPROBE     Don't look for the controller: no probe runs.
+
+Sections and tests:
+
+  /NOSYS       Skip the System section.
+  /NOBIOS      Skip the BIOS section.
+  /NODRIVE     Skip the Drives section and the tests on the ports before
+               the read/write test.
+  /NO32        Skip the 32-bit data-port tests.
+  /NOSEEK      Skip the random read test.
+  /P:n         The device for the tests on the ports: 0 primary master,
+               1 primary slave, 2 secondary master, 3 secondary slave.
+               Default: from /U (/U:80 is 0, /U:81 is 1).
+  /U:nn        BIOS drive number (hex) for the file test's random reads
+               (default 80).
+
+Output:
+
+  /V           Verbose: each probe's steps and raw register values, the
+               IDENTIFY words, the ROM read times, the cache measurements.
+  /PLAIN       Plain text on screen, no progress bars.
+  /LOG:file    Append the report to a file (see "Log file").
+  /CSV:file    Append a row of results to a CSV file (see "CSV").
+  /CONTROLLER:text, /AT:ns, /RT:ns
+               The controller's name (with its jumper setting if you
+               like), and its active and recovery times in ns, for the
+               CSV row. They replace what the probes found, and with any
+               of them given /CSV asks nothing.
+
+Examples:
+
+  IDETEST                     file test on C:, 30 MB, 5 read passes
+  IDETEST D 100 3             file test on D:, 100 MB, 3 read passes
+  IDETEST 2 3 /RAW /P:1       raw test, 2 MB, 3 passes, primary slave
+  IDETEST /PROBE /LOG:A:P.TXT the report only, into a log
+  IDETEST /PROBE /ONLY:promise /V    one probe, every raw value
+  IDETEST /Y /RAW /LOG:A:T.TXT /CSV:A:T.CSV    a batch run
+
+The report runs straight through with no pauses. Page it with
+"IDETEST /PROBE | MORE", or keep it with /LOG.
+
+
+EXIT CODES (ERRORLEVEL)
+-----------------------
+
+  0  All read passes verified.
+  1  Bad arguments, not enough free space for the file, or no file system
+     and the raw test not chosen.
+  2  Verify errors.
+  3  An I/O or DOS error stopped the test.
+  4  No safe test area: nothing was written.
+  5  Everything verified, but the /LOG file or the /CSV row couldn't be
+     written (a full disk: one line on the screen says which).
+
+With /PROBE: 0 a known controller was found, 2 none. So a batch file can
+do:
+
+  IDETEST /PROBE
+  IF ERRORLEVEL 2 GOTO NONE
+
+
+THE REPORT
+----------
+
+The sections, in order:
+
+  1. System: CPU, CPU clock, FSB, CPU cache, L1 cache, memory speed.
+  2. BIOS: who owns INT 13h, the option ROMs, the BIOS disk sizes.
+  3. Environment: Windows, SMARTDRV, the CPU class IDETEST uses, virtual
+     8086 mode.
+  4. IDE controllers: which IDE bases answer.
+  5. Drives: IDENTIFY of every device on the channels.
+  6. VLB IDE controllers: the probes, what they found, and the
+     controller's timing as it is set now.
+  7. Buffered reads, Bus Latency, Seek Tests: read-only tests on the
+     drive under test.
+  8. Read/Write Tests: the write pass and the read passes.
+  9. Summary.
+
+/PROBE stops after 6. The drives are read before any probe touches the
+chip, so a probe that upsets the controller can't spoil the drive list.
+Under Windows (without /PROBE) sections 4-6 and the tests on the ports are
+skipped: Windows traps the disk ports.
+
+System
+
+  CPU          Type, vendor, family, model, stepping; Cyrix and TI chips
+               without CPUID by their device ID register.
+  CPU clock    Timed with the PC timer.
+  FSB          The CPU clock divided by the multiplier (x2 DX2, x3 DX4,
+               x4 Am5x86, from the CPU model), snapped to 16, 20, 25, 33.3,
+               40 or 50 MHz. "probably" marks a guessed multiplier. On a
+               486 board the VL-bus clock is the FSB, halved above 52 MHz,
+               and IDETEST turns clock counts into ns with it.
+  CPU cache    Whether the CPU's own cache is on (CR0's CD and NW bits),
+               read in real mode only. On the VLB Edition of MR BIOS it
+               also shows what setup asks for.
+  L1 cache     Measured: size, and read and write speed.
+  Memory       Read and write speed of the largest free block.
+
+BIOS
+
+  INT 13h      Who owns the vector: motherboard BIOS, option ROM, a DOS
+               driver, DOS itself, or a disk overlay.
+  Below DOS    The handler DOS calls underneath.
+  ROMs         Every option ROM from C000h to EFFFh and the motherboard
+               BIOS, with "in RAM" when it is shadowed or "in ROM" when it
+               isn't. A disk BIOS running from an unshadowed ROM is slow:
+               shadow it in the BIOS setup.
+  Drive 80h    The BIOS geometry and size, the LBA extensions, and how
+               much of the drive the BIOS reaches.
+
+On the VLB Edition of MR BIOS more lines follow: the Storage setup page's
+settings, each with what POST did with it.
+
+  VLB BIOS:   Autodetect; POST: UMC UM8672F at 108h
+  PIO:        Auto; POST: 4, master PIO 3+, IORDY, for a 33 MHz VL-bus
+  Secondary:  POST: 3, master PIO 3+, IORDY
+  Prefetch:   On
+  32-bit:     On; I13 runs 2 of 2 drives 32-bit
+
+  VLB BIOS     The controller setting (Autodetect, Legacy, Disabled) and
+               the chip POST set up.
+  PIO          The PIO setting, the level POST gave the chip, the drive
+               flags it used, and the VL-bus clock the BIOS worked with.
+  Secondary    The secondary channel's level, or "not set at POST".
+  Prefetch     The setting.
+  32-bit       The setting, and how many of the BIOS's drives run 32-bit.
+  Notes        Wherever POST didn't do what setup asks.
+
+Drives
+
+For each device on the four usual channels (1F0h, 170h, 1E8h, 168h; with
+/SAFE the first two only), from IDENTIFY: the model and firmware, the ATA
+version and serial, the capacity, the PIO, SWDMA and MWDMA modes, the
+cycle times, IORDY, multiple mode, the caches, the media (disk, SSD,
+CompactFlash, SD adapter, SATA behind a bridge ...), and whether 32-bit
+reads of the data port come through whole.
+
+VLB IDE controllers
+
+The probes run in a fixed order and stop at the first match. "Found:"
+names the chip and "Evidence:" gives the register values that matched.
+If a probe hangs the machine, run again with /V /LOG:A:P.TXT to see which.
+
+  Classes: R reads only. I uses vendor config sequences on the IDE
+  ports. X writes to I/O ports another ISA card might use; /SAFE leaves
+  these out.
+
+When a chip is found the section goes on with:
+
+  VLBPIO       "level n, set since the last boot" when VLBPIO's variable
+               names this chip.
+  BIOS level   "n, set at POST by the VLB Edition BIOS", when there is no
+               VLBPIO variable and the BIOS set this chip.
+  Timing       The tested drive's active and recovery time, in clocks and
+               ns, where the chip can be read.
+
+Then "Controller timing, as it is set now:" reads the chip's timing
+registers and decodes them. Nothing is written but the unlock and index
+writes each chip needs. The Holtek, SiS and ADD2 can't be read: their
+readout shows the byte VLBPIO stored, or the VLB Edition BIOS's.
+
+Not detected: GoldStar, UMC UM82C871F, UM82C418/UM85C418F, the plain
+Winbond W83759F and the other jumper-set cards. They have nothing to read.
+With /CSV, IDETEST asks which card it is (see "CSV").
+
+On a board whose chipset has its own IDE (VIA VT82C496G, SiS 85C407), the
+chipset is what gets found, even with the drive on a jumper-set card. Name
+the card with /CONTROLLER:text then.
+
+Buffered reads, Bus Latency, Seek Tests
+
+Read-only tests on the drive under test (/P), straight on the IDE ports,
+before anything is written.
+
+  Buffered reads  READ SECTORS of 1, 8 and 64 sectors from sector 0, 17
+                  times each. After the first, the drive answers from its
+                  buffer: the command and transfer time without the media.
+  16bit xfer      The data port's time per 16-bit word, timed over the
+                  256 reads of a sector already in the drive's buffer: what
+                  the controller's timing, the bus and the CPU deliver
+                  together. This is the figure a timing setting changes.
+  32bit xfer      The same with 32-bit reads, and how much faster they
+                  are. If each 32-bit read moved only 16 bits, it says
+                  "NOT supported".
+  16bit write,    The same for writes, with WRITE BUFFER: the data goes
+  32bit write     into the drive's buffer only, with no wear. A drive that
+                  refuses WRITE BUFFER gets "not tested".
+  Reg read        The time of one read of the status registers (1F7h,
+                  3F6h), and of motherboard port 61h for comparison.
+  ATA cmd         CHECK POWER MODE (no data, nothing changed): average and
+                  best time.
+  Random          200 one-sector reads at random places. With /RAW on the
+                  ports; in the file test through INT 13h on drive /U.
+  Buffered        20 re-reads of one sector.
+
+
+THE RAW TEST
+------------
+
+/RAW tests straight on the IDE ports of the device /P picks.
+
+Test area. IDETEST only reads while it looks for one:
+
+  - Unpartitioned space after the last partition, kept 63 sectors clear
+    of it and 64 clear of the end of the disk. Track 0 is never used.
+  - Failing that, the largest run of free clusters in a FAT16 partition.
+    IDETEST never writes the FAT or a directory, so DOS still sees the
+    clusters as free. Not with SMARTDRV loaded, or when the two FAT copies
+    differ.
+  - A disk with no partitions, only with /BLANK: then everything from
+    sector 63 on counts as unused. Without a 55AAh signature, sector 0
+    must also be all zeros.
+  - Sector 0 is read four times first. If the copies differ, the
+    controller is corrupting data and nothing is written.
+  - The drive must have answered IDENTIFY in the Drives section.
+  - A disk holding an overlay (EZ-Drive, Disk Manager), a GPT, or a
+    partition that doesn't fit the drive is left alone.
+  - If nothing gives room, nothing is written (exit code 4).
+
+Before writing, IDETEST names the sectors, says what it is assuming and
+what is lost if that is wrong, and asks "Write to this area? (Y/N)". /Y
+skips the question for batch runs. If input isn't the keyboard and /Y
+isn't given, nothing is written.
+
+A controller with wrong timing can also put data into the wrong sector,
+anywhere on the disk. Keep a backup of anything that matters.
+
+A big drive behind a small BIOS: the space after the last partition comes
+from the partition table, not from what the BIOS reaches. On a 4 GB drive
+partitioned under a 528 MB BIOS the test area is in the 3.5 GB beyond it.
+
+The passes:
+
+  - Block mode: WRITE/READ MULTIPLE with the drive's largest block (up to
+    64 sectors) when it has multiple mode, else WRITE/READ SECTORS (also
+    with /SINGLE). The drive's own block setting is put back after each
+    pass and on Ctrl-C.
+  - Write once, in 32 KB commands, LBA (or LBA48 above 128 GB) or CHS,
+    32-bit when that works. Each sector's data depends on its own sector
+    number, so a sector written to the wrong place is caught.
+  - Read passes: the whole area, every 32-bit word compared.
+  - Afterwards FLUSH CACHE. The area keeps the test pattern; deleted-file
+    data in free clusters used for the test is gone.
+
+With /DMA:ON on a Promise PDC20630, the passes use READ DMA / WRITE DMA
+as the vendor's driver does, if the drive lists multiword DMA mode 0 or
+1.
+
+
+THE FILE TEST
+-------------
+
+The default. IDETEST checks that the drive has room for the file, warns
+if SMARTDRV is loaded (its cache would be measured instead of the disk),
+writes X:\IDETEST.TMP once with a pseudo-random pattern, reads it back in
+each pass, compares every 32-bit word, and deletes it at the end. Ctrl-C
+deletes it too; a crash or reset leaves it behind.
+
+
+READING THE PASSES
+------------------
+
+Each pass gets a line with a progress bar, then the final speed, and
+"* Validated *" or "* VERIFY FAILED *" in a read pass's bar. A failed
+pass prints the number of bad 32-bit words and the first bad place.
+
+The data is written only once, so the read passes say where a fault is:
+the same wrong words in every pass mean the data was written wrong; wrong
+words that change from pass to pass mean the reads are at fault. IDETEST
+says which.
+
+Only the disk I/O is timed. Generating and checking the data isn't, so a
+slow CPU doesn't lower the speeds; it only makes the test take longer.
+
+
+SECURITY FREEZE
+---------------
+
+Before the write test IDETEST sends SECURITY FREEZE LOCK to the drive
+under test, if the drive has the security feature set. A frozen drive
+refuses every security command until it is powered off or reset, so a
+write command garbled into SECURITY SET PASSWORD can't lock the drive with
+the test data as its password. This did happen to CF cards in testing.
+
+The Security line says what happened: frozen, already frozen, LOCKED (the
+drive will reject the tests), or the freeze failed. /NOFREEZE leaves it
+out.
+
+
+SUMMARY
+-------
+
+  Reg reads    and ATA cmds: from Bus Latency.
+  Seeks        From the random reads.
+  Write, Read  Minimum, maximum, average and median, per 32 KB transfer.
+  Estimate     The PIO mode the median read speed points to:
+
+                 below 1536 KB/s     slower than PIO 0
+                 1536 - 2560 KB/s    PIO 0
+                 2560 - 4096 KB/s    PIO 1
+                 4096 - 6144 KB/s    PIO 2
+                 6144 - 8192 KB/s    PIO 3
+                 8192 - 20480 KB/s   PIO 4
+                 20480 KB/s or more  faster than PIO 4
+
+If something set the BIOS tick count back during the run, a line says how
+often and by how much: that time was left out.
+
+
+LOG FILE
+--------
+
+/LOG:file appends the whole report: a "=====" header with IDETEST's build
+id (yymmdd.hhmm) and the date and time, a "Params:" line with the
+switches, then the same lines as the screen, plus a few figures kept off
+the screen.
+
+  - Before each probe the log is saved to disk, so after a hang and a
+    reset it shows the last probe started (with /V, before every probe).
+    Use a drive the probes can't disturb, such as A:.
+  - From the tests on the ports to the end, the log is kept in memory
+    (about 32 KB) and written when IDETEST finishes, so there is no disk
+    activity for the log during the tests. A hang during the tests loses
+    that part.
+  - If a write to the log fails (a full disk), one line on the screen
+    says so and the run goes on without it.
+
+The test PC's clock may be wrong: the build id, not the date, says which
+IDETEST wrote a log.
+
+
+CSV
+---
+
+/CSV:file appends one row per run, with a header line when the file is
+new. The columns:
+
+  date, time            When the run ended
+  controller            The chip found (", VLBPIO level n" or ", BIOS
+                        level n" added when either set it), the card picked
+                        from the list, or /CONTROLLER:text
+  active_ns,            The controller's active and recovery times in ns
+  recovery_ns
+  timing_source         read (from the chip), given (/AT, /RT) or
+                        estimated (from the data port's time)
+  model, firmware,      From IDENTIFY
+  media
+  serial_hash           A 6-digit hash of the drive's serial: rows from the
+                        same drive match without the serial in the file
+  test, addressing,     File or raw test, CHS or LBA, 16 or 32-bit, the
+  transfer_bits,        test size
+  size_kb
+  sectors_per_block     Raw test: sectors per block in the passes
+  ata_command_ms        One CHECK POWER MODE command, in ms
+  data_port_ns          The data port's time per 16-bit word read
+  pio_looks_like        The Estimate: 0-4, 5 faster than PIO 4, -1 slower
+                        than PIO 0
+  seek_rnd_*_ms,        Minimum, maximum, average and median of the random
+  write_*_kbs,          reads, writes and reads
+  read_*_kbs
+  bad_dwords, result    Bad dwords, and OK, ERRORS or FAILED
+  idetest_build         The IDETEST build, yymmdd.hhmm
+  data_port32_ns        The data port's time per 32-bit read
+  write_port_ns,        The data port's time per 16-bit and 32-bit write
+  write_port32_ns
+
+Figures that weren't measured are left empty.
+
+When no controller was detected and input is the keyboard, IDETEST asks
+which card it is, before the tests. Each question takes one key, and the
+Space bar skips it:
+
+  Select a controller from this list for logging purposes:
+  1 - Chaintech CT9000          A - QDI Vision 5500
+  2 - Discrete logic (no chip)  B - Tans TS8310
+  3 - DTC 805                   C - Tans TS8310A
+  4 - GoldStar GM82C711         D - UMC UM82C871F
+  5 - GoldStar GM82C712         E - UMC UM85C418F
+  6 - ISA IDE card              F - Winbond W83759F
+  7 - Mach Speed GTK6189        G - XT IDE card
+  8 - PiC 1288A-125             H - Other
+  9 - Promise PDC20230-B
+  *** Space Bar to Skip ***
+
+A jumper-set card then gets questions about its jumpers, drawn as jumper
+pictures: the bus-speed jumper, then the timing jumpers. The answers go
+into the controller column, for example "DTC 805, Configured for VLB <=
+33 MHz, setting F". The other choices ask for a short note instead.
+
+When the chip's timing can't be read and /AT and /RT aren't given, the
+row gets an estimate from the data port's time, and timing_source says
+"estimated". Below about 550 ns per word the bus and CPU set the time,
+not the card, so the estimate is rough there.
+
+
+CAVEATS
+-------
+
+  - Run it from a clean DOS boot: no EMM386, no Windows, no SMARTDRV or
+    other write-behind cache.
+  - Some probes write to chip configuration registers, and not all have
+    been tested on real hardware. They put back what they can; if the
+    disk behaves oddly afterwards, power off and on again.
+  - Don't run IDETEST with HTIDE.SYS (the Holtek driver) loaded: it can
+    leave the chip switched to the secondary channel, and nothing then
+    answers at 1F0h.
+  - The tests on the ports run at whatever timing the controller was last
+    set to. With a driver that sets the timing on every drive switch,
+    that is the timing of the last drive the driver used.
+  - The file test's random reads use BIOS drive 80h whatever drive letter
+    is tested: use /U:81 for a second physical drive. /P and /U are
+    separate because BIOS drive numbers don't always match the IDE
+    devices.
+  - The timer is switched to mode 2 for the tests and put back at the end,
+    on Ctrl-C and on errors. DOS time is unaffected.
+
+
+Written in 2026 by Douglar. To the extent possible under law, the author
+has dedicated all copyright and related rights in this document to the
+public domain worldwide, under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). It is distributed
+without any warranty.

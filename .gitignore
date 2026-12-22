@@ -3,3 +3,4 @@
 *.EXE
 *.err
 *.map
+!deploy/*.EXE
