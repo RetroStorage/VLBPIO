@@ -45,6 +45,8 @@
  */
 static unsigned si_fsb10 = 0;           /* FSB in tenths of MHz, once sys_report() has measured it */
 static char si_cpu[48] = "";              /* CPU, clock and L1 state in one line, for CSVs */
+static unsigned si_l1kb = 0;            /* L1 cache size seen, 0 if none; for QUAKECPY's log */
+static unsigned long si_rd_kbs = 0, si_wr_kbs = 0;     /* memory speed, the same */
 
 #if defined(__WATCOMC__)
 
@@ -189,7 +191,8 @@ static void si_tier(unsigned seg, unsigned kbytes, char *out)
 {
     unsigned r = si_speed(seg, (unsigned long)kbytes * 1024UL, 0);
     unsigned w = si_speed(seg, (unsigned long)kbytes * 1024UL, 1);
-    sprintf(out, "read %lu KB/s, write %lu KB/s", (unsigned long)r * 1024UL / 10, (unsigned long)w * 1024UL / 10);
+    si_rd_kbs = (unsigned long)r * 1024UL / 10; si_wr_kbs = (unsigned long)w * 1024UL / 10;    /* the last call is main memory */
+    sprintf(out, "read %lu KB/s, write %lu KB/s", si_rd_kbs, si_wr_kbs);
 }
 
 static const char *si_486name(const char *v, unsigned model)
@@ -404,6 +407,7 @@ static void sys_report(void)
              * the BIOS or a utility turns it on: a bigger first step is the L2 */
             out_kv("L1 cache", "not seen: the chip's own 1 KB cache looks switched off\n");
         } else if (c1) {
+            si_l1kb = c1;
             h = c1 > 1 ? c1 / 2 : 1;
             si_tier(seg, h, speed);
             out_kv("L1 cache", "%u KB, in the CPU; %s\n", c1, speed);

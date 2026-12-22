@@ -1,0 +1,83 @@
+QUAKECPY - times the copy of a folder
+
+QUAKECPY copies a folder with all its subfolders and says how long it took.
+It is a disk benchmark of real work: DOS, the BIOS (INT 13h), the drive and
+the IDE card together. IDETEST and HARDTIME test the card by itself.
+
+
+USE
+
+  QUAKECPY [source [dest [note]]] [/LOG:file] [/NOVLB] [/Y]
+
+  source     the folder to copy. Default C:\BENCHES\MARKS\QUAKES
+  dest       where to. Default C:\TEMP. EVERYTHING IN IT IS DELETED FIRST
+  note       free text for the log: the rest of the line
+  /LOG:file  adds one line to file
+  /NOVLB     doesn't look for a VL-bus IDE card
+  /Y         empties dest without asking
+  /?         this list
+
+It asks before it empties a dest with files in it. It doesn't ask for C:\TEMP
+or with /Y. It refuses a drive's root as dest, a dest that overlaps the
+source, and a log file inside dest.
+
+Examples:
+
+  QUAKECPY
+  QUAKECPY C:\QUAKE C:\TEMP /LOG:C:\COPY.CSV
+  QUAKECPY C:\QUAKE D:\COPY VLBPIO level 3, 32-bit /LOG:C:\COPY.CSV /Y
+
+The exit code is 0 when the copy worked, else 1.
+
+
+WHAT IT SHOWS
+
+First the PC: CPU, bus clock, cache and memory speed, and who handles INT 13h.
+"Runs from" says whether that BIOS code runs from RAM (shadowed) or from the
+ROM chip (not shadowed), which makes disk calls slow.
+
+Then the VL-bus IDE card: its chip, its timing, and the level VLBPIO set. That
+comes from the variable VLBPIO=, which VLBPIO leaves in the environment until
+the next boot. When it names a chip, only that chip is looked for, and the
+others only if it isn't there.
+
+The Holtek HT-6560A and HT-6560B can't be read, and looking for one means
+setting its timing again. So QUAKECPY looks for them only after VLBPIO (or the
+VLB Edition BIOS) has set it.
+
+If the PC hangs while it looks for the card, use /NOVLB.
+
+Last the copy: files, folders, bytes, time and KB/s. The time includes writing
+out a cache such as SMARTDRV. It is counted in timer ticks of 55 ms, so copy
+enough to take 10 seconds or more.
+
+
+THE LOG
+
+One line a run, comma-separated, with no heading. The fields:
+
+   1  date                  the PC's clock
+   2  time
+   3  source
+   4  dest
+   5  files
+   6  dirs
+   7  bytes
+   8  seconds
+   9  kb_per_s              1 KB = 1024 bytes
+  10  cpu
+  11  bus_mhz
+  12  l1_kb
+  13  mem_read_kbs
+  14  mem_write_kbs
+  15  int13_vector          what the INT 13h vector points at
+  16  int13_handler         the handler DOS itself calls
+  17  int13_rom             shadowed, not shadowed, or not ROM
+  18  controller            the VL-bus IDE chip, empty if none was found
+  19  active_clk            the primary master's timing in bus clocks,
+  20  recovery_clk          empty if the chip can't be read
+  21  pio_level             0-5
+  22  level_from            VLBPIO, or BIOS for the VLB Edition's own level
+  23  prefetch              on or off, when VLBPIO set it
+  24  posted_writes         on or off, when VLBPIO set it
+  25  note

@@ -8,10 +8,11 @@ DOS tools for VL-bus IDE controllers.
 | [VLBPIO](vlbpio/) | Sets the PIO speed of a VL-bus IDE controller and its drives, with one command and the same six levels on every chip | [README](vlbpio/README.md), [VLBPIO.TXT](vlbpio/VLBPIO.TXT) |
 | [IDETEST](idetest/) | Reports the system, the controller and the drives, then tests the disk on the IDE ports, without INT 13h. Writes a log and a CSV row | [README](idetest/README.md), [IDETEST.TXT](idetest/IDETEST.TXT) |
 | [HARDTIME](hardtime/) | Times the data port at every setting a chip takes (16/32-bit, read/write, prefetch off/on) into a CSV | [README](hardtime/README.md), [HARDTIME.TXT](hardtime/HARDTIME.TXT) |
+| [QUAKECPY](quakecpy/) | Times the copy of a folder through DOS and the BIOS, as a real-world disk benchmark, and logs a CSV line with the PC, the INT 13h handler, the card and its settings | [QUAKECPY.TXT](quakecpy/QUAKECPY.TXT) |
 
-[`deploy/`](deploy/) has the programs ready to copy to the DOS PC: the three EXEs and their manuals.
+[`deploy/`](deploy/) has the programs ready to copy to the DOS PC: the four EXEs and their manuals.
 
-`common/` holds the code the three share: the chip probes and timing readouts (`detect.c`), the system, BIOS and drive reports, and the screen and log output.
+`common/` holds the code they share: the chip probes and timing readouts (`detect.c`), the system, BIOS and drive reports, and the screen and log output.
 
 [docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock.
 
@@ -38,7 +39,10 @@ Open Watcom 2.0, from each tool's own folder (Watcom's `wcl` fails on paths with
     cd idetest
     BUILD.BAT
 
-HARDTIME includes `vlbpio.c`, and all three include files from `common/`, so a change there means rebuilding each tool that uses it.
+    cd quakecpy
+    wcl -bt=dos -ms -0 -os -wx -q -k4096 quakecpy.c
+
+HARDTIME includes `vlbpio.c`, and all four include files from `common/`, so a change there means rebuilding each tool that uses it.
 
 ## Licence
 

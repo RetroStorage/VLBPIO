@@ -35,7 +35,7 @@ Exit codes: 0 done; 1 no ATA drive as primary master, or the controller asked fo
    - puts the slowest setting back and appends the rows.
 6. At the end it leaves the chip at its slowest setting. Run VLBPIO to set the speed you want.
 
-Each figure is the fastest of the 16 transfers, in ns per transfer: a 16-bit word or a 32-bit dword. It's timed with the 8254 (0.84 µs per count) over 256 words or 128 dwords, so about 3 ns per word.
+Each figure is the fastest of the 16 transfers, in ns per transfer: a 16-bit word or a 32-bit dword. It's timed with the 8254 (0.84 µs per count) over 256 words or 128 dwords, so about 3 ns per word. The timer reads themselves are in it: about 4.7 µs a sector at a 33 MHz bus (7 µs at 25), 18 ns a word or 37 ns a dword. Take that off to get the chip's own clocks. The OPTi and the CMD 640 are timed at their longest address setup (4 and 5 clocks), so VLBPIO's levels 1–5 are faster than the same active and recovery here.
 
 Nothing is written to the disk except the CSV and `HARDTIME.RUN`. Those are written only while the slowest setting is in place.
 

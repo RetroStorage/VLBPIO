@@ -570,6 +570,7 @@ static int probe_umc(char *detail)
  * until a power cycle. Now a 6560B gets what the vendor's driver writes
  * (its defaults: config 3Ch, timing EFh), the way it writes it:
  * four reads of 3E6h, config to 3E6h, timing to 1F6h, a read of 1F7h.
+ * Where VLBPIO= says prefetch is off, the config is 1Ch (6560A: 07h).
  * A 6560A, after the four rounds, takes the next 3E6h write as config and
  * the next 1F6h write as timing (as vlbide's probe has it). Writing the old
  * 3E6h value back made that the config (bit 0 clear would move the chip to
@@ -585,6 +586,15 @@ static int probe_umc(char *detail)
 static unsigned char ht_tim = 0;        /* the timing byte VLBPIO left, or the BIOS's */
 static int ht_kept = 0;                 /* set: ht_tim is valid */
 static int ht_bios = 0;                 /* set: ht_tim is the VLB Edition's */
+static unsigned char ht_cfg = 0;        /* the config byte last written; 0 = none */
+/* The prefetch VLBPIO= says goes with that timing (" PF+", " PF-"), so the
+ * probe doesn't turn it back on: 1, 0, or -1 if VLBPIO= doesn't say. */
+static int ht_pf(void)
+{
+    const char *e = getenv("VLBPIO");
+    if (!e || ht_bios || !ht_kept) return -1;
+    return strstr(e, "PF+") ? 1 : strstr(e, "PF-") ? 0 : -1;
+}
 static int ht_saved(int b)
 {
     ht_kept = vp_for("holtek");
@@ -611,18 +621,20 @@ static int probe_holtek(char *detail)
     if (r[3] != 0) a = 0;
     if (b && !a) {
         unsigned char t = ht_saved(1) ? ht_tim : 0xEF;
+        ht_cfg = (unsigned char)(ht_pf() == 0 ? 0x1C : 0x3C);
         CLI();
         (void)IN(0x3E6); (void)IN(0x3E6); (void)IN(0x3E6); (void)IN(0x3E6);
-        OUT(0x3E6, 0x3C);
+        OUT(0x3E6, ht_cfg);
         OUT(0x1F6, t);
         (void)IN(0x1F7);
         STI();
         OUT(0x1F6, 0xA0);
-        V(("HT-6560B: config 3Ch, timing %02Xh written (%s)\n", t,
+        V(("HT-6560B: config %02Xh, timing %02Xh written (%s)\n", ht_cfg, t,
            ht_bios ? "the one the BIOS set at POST" : ht_kept ? "the one VLBPIO set" : "the vendor driver's default"));
     } else if (a) {
         int kept = ht_saved(0);
-        unsigned char cfg = (unsigned char)(kept ? 0x05 : 0x07), t = kept ? ht_tim : 0xFF;
+        unsigned char cfg = (unsigned char)(kept && ht_pf() != 0 ? 0x05 : 0x07), t = kept ? ht_tim : 0xFF;
+        ht_cfg = cfg;
         CLI();
         OUT(0x3E6, cfg);
         OUT(0x1F6, t);
@@ -1151,14 +1163,14 @@ static void show_timing(const char *name)
                 { 21, 20, 17, 16, 13, 12, 9, 8 } };     /* bit 6 set */
             const unsigned char *p = pc[(pr_c3 & 0x40) ? 1 : 0];
             /* HardTime on both chips, 25 and 33.3 MHz: the PDC20630's IORDY
-             * mode takes 5 clocks at any speed, and speed 7 takes 7 with fast
-             * mode there, 5 with maximum speed on the PDC20230-C. Not timed
+             * mode takes 6 clocks at any speed, and speed 7 takes 7 with fast
+             * mode there, 6 with maximum speed on the PDC20230-C. Not timed
              * with the bus clock bit clear: the same clocks off. */
             for (i = 0; i < 2; i++) {
                 unsigned s = (pr_c3 >> (3 * i)) & 7, c = p[s];
-                if (pr_630 && (pr_c4 & (0x10 << i))) c = p[7] - 3;
+                if (pr_630 && (pr_c4 & (0x10 << i))) c = p[7] - 2;
                 else if (s == 7 && pr_630 && (pr_c4 & (0x40 << i))) c = p[7] - 1;
-                else if (s == 7 && !pr_630 && (pr_c2 & 0x40)) c = p[7] - 3;
+                else if (s == 7 && !pr_630 && (pr_c2 & 0x40)) c = p[7] - 2;
                 cyc_line(i ? "Slave" : "Master", c);
             }
             out_info("Cycle per level: MR BIOS 3.21's clocks for each level, with the bus clock "
@@ -1484,6 +1496,10 @@ static void show_timing(const char *name)
             out_info("Low nibble = active clocks, high nibble = recovery clocks, 0 = 16 (and on the "
                 "6560A 1 = 17; Holtek data books). The chip can't be read: this is the byte "
                 "that was written to it.\n");
+            if (ht_cfg)
+                out_info("Prefetch: %s (config byte %02Xh, written with it).%s\n",
+                    (ht_b ? ht_cfg & 0x20 : !(ht_cfg & 0x02)) ? "on" : "off", ht_cfg,
+                    ht_b && (ht_cfg & 0x20) ? " Reads are slower with it on this chip; VLBPIO turns it off." : "");
         }
     } else {
         out_info("Not decoded yet for this chip.\n");

@@ -20,7 +20,7 @@ USAGE
 -----
 
   VLBPIO                     the interactive mode (below)
-  VLBPIO pio [controller] [/2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]
+  VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]
              [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
   VLBPIO /? or -h            the options in short
 
@@ -63,7 +63,7 @@ USAGE
                and set only the drives' PIO mode. For cards set with
                jumpers.
 
-  /2           Set the secondary channel (170h) and its drives instead
+  /P:2         Set the secondary channel (170h) and its drives instead
                of the primary. On six chips only: qdi (the QD6580),
                umc, 2015pl, sis, lion3 and winbond (only with its register
                81h bit 1 set). On the 2015PL and the Lion3+ VLBPIO turns
@@ -79,8 +79,9 @@ USAGE
                measured, 33.3 MHz is taken and the report says so.
 
   /PF:ON|OFF   Read prefetch (read ahead) on or off, after the level is
-               set. Without /PF it is turned on for opti, holtek, cmd,
-               adi2 and the QD6580, and for via at level 5. On sis,
+               set. Without /PF it is turned on for opti, cmd, adi2, the
+               HT-6560A and the QD6580, and for via at level 5. On the
+               HT-6560B it is turned off: reads are slower with it. On sis,
                winbond, add2, via (levels 0-4) and via496 it is turned on
                only with /PF:ON: on those it gave trouble in tests, or
                hasn't been tried. Never turned on while an ATAPI drive
@@ -95,11 +96,11 @@ USAGE
                with IDETEST.
 
   /IORDY:ON|OFF IORDY on or off, winbond (bit 1 of the second timing
-               register: 89h/8Bh, or 8Dh/8Fh with /2). Without /IORDY it
-               is on at 1F0h and off with /2: on Douglar's card, IORDY on
+               register: 89h/8Bh, or 8Dh/8Fh with /P:2). Without /IORDY it
+               is on at 1F0h and off with /P:2: on Douglar's card, IORDY on
                at the second connector hung the PC.
                On the PDC20630, /IORDY:ON sets its IORDY mode at levels
-               3-5, the chip's fastest (5 clocks at 33 MHz), for drives
+               3-5, the chip's fastest (6 clocks at 33 MHz), for drives
                with IORDY and PIO 3 or 4. Off by default: with it on,
                writes to C: hung on Douglar's board.
 
@@ -123,10 +124,10 @@ USAGE
 Examples:
 
   VLBPIO                   choose the speed from a table
-  VLBPIO /2                the same for the secondary channel
+  VLBPIO /P:2              the same for the secondary channel
   VLBPIO 4                 detect the controller, set level 4
   VLBPIO 5 opti /PF:OFF    the OPTi at its fastest, prefetch off
-  VLBPIO 3 /2 umc          the UMC's secondary channel at level 3
+  VLBPIO 3 /P:2 umc        the UMC's secondary channel at level 3
   VLBPIO 4 DRIVE           only the drives, to PIO mode 4
   VLBPIO 0 /V /LOG:A:V.TXT the slowest setting, the detection logged
 
@@ -135,7 +136,7 @@ INTERACTIVE MODE
 ----------------
 
 VLBPIO with no level asks for everything. Other options still count:
-VLBPIO /2 works on the secondary channel, VLBPIO /BUS:40 for a 40 MHz bus,
+VLBPIO /P:2 works on the secondary channel, VLBPIO /BUS:40 for a 40 MHz bus,
 and /PF, /PW, /IORDY and /32 become the answers Enter gives.
 
  1. One screen shows the CPU, the VL-bus clock, on the VLB Edition of MR
@@ -210,7 +211,7 @@ EXIT CODES (ERRORLEVEL)
      or ask for the help.
   1  No controller: the named chip's probe found nothing (nothing
      changed), or detection found none (the drives were still set, as
-     with DRIVE; not in the interactive mode), or /2 on a chip or channel
+     with DRIVE; not in the interactive mode), or /P:2 on a chip or channel
      VLBPIO can't set.
   2  The drive check failed at the level asked for. The report says
      whether the slowest setting was put back and passes, or still fails;
@@ -283,6 +284,7 @@ The cycle VLBPIO shows is the shortest one the drive sees, as timed on real
 cards. Mostly that is active + recovery, but:
 
   - The Lion3+ adds a clock.
+  - The QD6500 takes a recovery under 4 clocks as 4.
   - The ADI/2 takes active 1 as 2, the W83759A active 2 as 3.
   - The ADD2 ignores the recovery: a cycle is about active + 8 clocks (with
     read ahead on, active + recovery + 5).
@@ -295,7 +297,8 @@ Chips with their own levels:
            covers PIO 1's or PIO 2's cycle at the bus clock (4 and 7 at
            33 MHz), 3-5 speed 7 plus the "fast" bit for drives with PIO
            3 or 4 (IORDY mode instead with /IORDY:ON) on the PDC20630,
-           and the "max" bit on the PDC20230-C, from level 2 on.
+           and the "max" bit on the PDC20230-C, from level 3 on (at level
+           2 it would be too fast for a PIO 2 drive).
   sis      wait states 7, 4, 3, 2, 1, 0 for levels 0-5: an even spread,
            not worked out from the PIO modes. A wait state is about 2
            clocks.
@@ -339,7 +342,7 @@ into COMMAND.COM's master environment and says so in its report:
   - If the environment is full, VLBPIO says so and goes on. The variable
     needs about 25 bytes; SHELL=C:\COMMAND.COM /E:512 /P in CONFIG.SYS
     makes the environment bigger.
-  - DRIVE doesn't touch it, and /2 doesn't update it: it holds the
+  - DRIVE doesn't touch it, and /P:2 doesn't update it: it holds the
     primary channel's level.
 
 On the VLB Edition of MR BIOS, with no VLBPIO variable set, IDETEST and
@@ -366,7 +369,7 @@ KNOWN LIMITS
   - Not detected: the jumper-set cards (UMC UM82C418/UM85C418F, the plain
     Winbond W83759F, GoldStar, DTC 805 and others). Use DRIVE with them.
   - IORDY is only switched on the 2015PL (by the drives), the PDC20630
-    (/IORDY:ON) and the W83759A (off with /2 unless /IORDY:ON is given;
+    (/IORDY:ON) and the W83759A (off with /P:2 unless /IORDY:ON is given;
     /IORDY:OFF on the primary).
 
 

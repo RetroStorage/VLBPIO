@@ -53,6 +53,8 @@ static int bi_nroms = 0;
  * below DOS (set by bios_report), or 0. Every BIOS disk call then runs
  * code fetched from the ROM chip, which is slow. */
 static unsigned bi_i13_rom = 0;
+/* The INT 13h handler below DOS (set by bios_report); read by QUAKECPY */
+static unsigned bi_h13_seg = 0, bi_h13_off = 0;
 
 /* Option ROMs: a 55h AAh header on a 2 KB boundary from C0000h to EFFFFh,
  * byte 2 = size in 512-byte blocks. */
@@ -524,6 +526,7 @@ static void bios_report(unsigned long sectors80)
     unsigned ns_rom[17], ns_ram[17];
     unsigned long h13 = ((unsigned long)v_seg << 4) + v_off;   /* the handler below DOS */
 
+    bi_h13_seg = v_seg; bi_h13_off = v_off;
     bi_scan_roms();
     out_blank(); out_sect("BIOS:");
     bi_owner(v_seg, v_off, who);
@@ -548,6 +551,7 @@ static void bios_report(unsigned long sectors80)
         bi_owner(ds1, dx1, who);
         out_kv("Below DOS", "%04X:%04X, %s\n", ds1, dx1, who);
         h13 = ((unsigned long)ds1 << 4) + dx1;
+        bi_h13_seg = ds1; bi_h13_off = dx1;
         if (es1 != ds1 || bx1 != dx1) {
             bi_owner(es1, bx1, who);
             out_kv("At boot", "%04X:%04X, %s\n", es1, bx1, who);

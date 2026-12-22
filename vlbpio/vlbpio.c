@@ -9,7 +9,7 @@
  *
  *   VLBPIO [options]               interactive: shows the system and what each
  *                                  level would set, asks, sets and checks
- *   VLBPIO pio [controller] [/2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF] [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
+ *   VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF] [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
  *   VLBPIO /?  or /H               the usage text
  *
  *   pio         0-5. 0 = the slowest setting the controller has, 5 = the
@@ -21,7 +21,7 @@
  *               sis407). Without it the controller is detected, as IDETEST
  *               does. "drive" leaves the controller alone and only sets the
  *               drives' PIO mode: for jumper-configured cards.
- *   /2          set the secondary channel (170h) and its drives instead of
+ *   /P:2        set the secondary channel (170h) and its drives instead of
  *               the primary, on six chips only: qdi (the QD6580), umc,
  *               2015pl, sis, lion3 and winbond (on the 2015PL and Lion3+ it
  *               also turns the second port on; on the SiS it writes F5h as
@@ -77,8 +77,8 @@ static char pv_x[40];
 /* What validate() reads besides its basic check, in READ SECTORS commands
  * of 16 sectors: g_multi 16-bit (interactive mode), g_chk32 32-bit (/32; ask_32() there). */
 static int g_multi = 0, g_chk32 = 0;
-/* /2: set the secondary channel (170h) instead of the primary (1F0h). The
- * setters of the six chips VLBPIO sets there look at it; VLBPIO refuses /2
+/* /P:2: set the secondary channel (170h) instead of the primary (1F0h). The
+ * setters of the six chips VLBPIO sets there look at it; VLBPIO refuses /P:2
  * for the others (chan_ok). */
 static int g_sec = 0;
 /* /PF and /PW: read prefetch and posted writes. -1 = leave them as they
@@ -146,6 +146,11 @@ static unsigned cyc_of(const char *name, unsigned a, unsigned r, unsigned su, in
     if (!strcmp(name, "adi2") && a < 2) {
         *why = "On this chip active 1 takes as long as active 2";
         return 2 + r;
+    }
+    if (!strcmp(name, "qdi") && !qdi_6580 && r < 4) {
+        /* 1-4 clocks of recovery time the same, reads and writes */
+        *why = "On the QD6500 a recovery under 4 clocks takes as long as 4";
+        return a + 4;
     }
     if (!strcmp(name, "lion3")) {
         *why = "This chip adds a clock to every cycle";
@@ -257,7 +262,7 @@ static void set_winbond(unsigned a, unsigned r)
      * the driver's: 81h = (81h & 73h) | 0Ch, 83h |= F2h, 85h = FDh,
      * 86h = 80h, each drive's two timing registers (the second one 0Dh, as
      * the driver writes it), then 81h |= 8Ch. Writing 88h/8Ah alone changes
-     * nothing on Douglar's W83759AF (WBA-CF4.TXT). With /2 (VLBPIO's, only
+     * nothing on Douglar's W83759AF (WBA-CF4.TXT). With /P:2 (VLBPIO's, only
      * with 81h bit 1 set: chan_ok) the secondary's 8Ch-8Fh get the timing
      * instead of the primary's 88h-8Bh, as the data sheet lays them out
      * (SD0, SD1) and the vendor's install utility addresses them (88h + 4
@@ -309,24 +314,24 @@ static void set_winbond(unsigned a, unsigned r)
 static void set_holtek(unsigned a, unsigned r)
 {
     unsigned char v = (unsigned char)(((r & 15) << 4) | a);    /* recovery 16 is written as 0 */
-    /* HT-6560B config byte 3Ch: bit 5 is prefetch by Linux's ht6560b driver,
-     * and the vendor's driver clears it for drives that aren't disks.
-     * /PF:OFF writes 1Ch; otherwise it stays 3Ch, as the driver has it. */
     /* HT-6560B data book: config bit 0 PSPORT (0 = primary), bit 2 FIFOEN,
-     * bit 5 PFTCH. The vendor's 6560B driver writes 3Ch; /PF clears bit 5, /PW:OFF bit 2.
+     * bit 5 PFTCH. The vendor's 6560B driver writes 3Ch, both on. But with
+     * PFTCH set every read is slower (HardTime at 25 and 33 MHz: a dword at
+     * 3 + 2 in 19 clocks against 10), so VLBPIO writes 1Ch, and 3Ch only
+     * with /PF:ON; /PW:OFF clears bit 2.
      * HT-6560A data book: bit 0 set = primary, bit 1 set = no prefetch,
      * bit 2 normally set, bit 3 set = 3 clocks of address setup. The vendor's
      * 6560A driver writes 07h (prefetch off); VLBPIO writes 05h, or 07h
      * with /PF:OFF. */
-    unsigned char cfg = 0x3C;
+    unsigned char cfg = 0x1C;
     int wcfg = ht_b;
     if (ht_b) {
-        if (opt_pf == 0) cfg &= (unsigned char)~0x20;
+        g_pf_done = pf_given && opt_pf == 1;
+        if (g_pf_done) cfg |= 0x20;
         if (opt_pw == 0) cfg &= (unsigned char)~0x04;
-        if (opt_pf >= 0) {
-            g_pf_done = opt_pf;
-            fifo_note(opt_pf ? "prefetch on: config bit 5 (PFTCH) set" : "prefetch off: config bit 5 (PFTCH) clear");
-        }
+        fifo_note(g_pf_done ? "prefetch on: config bit 5 (PFTCH) set. Reads are slower with it on this chip"
+                : pf_given ? "prefetch off: config bit 5 (PFTCH) clear"
+                           : "prefetch off: config bit 5 (PFTCH) clear, since reads are slower with it on this chip");
         if (opt_pw >= 0) {
             g_pw_done = opt_pw;
             fifo_note(opt_pw ? "FIFO on: config bit 2 (FIFOEN) set, as the vendor's driver has it" : "FIFO off: config bit 2 (FIFOEN) clear");
@@ -349,7 +354,7 @@ static void set_holtek(unsigned a, unsigned r)
     (void)IN(0x1F7);
     STI();
     OUT(0x1F6, 0xA0);
-    ht_tim = v; ht_kept = 1; ht_bios = 0; g_vpbyte = v;
+    ht_tim = v; ht_kept = 1; ht_bios = 0; ht_cfg = cfg; g_vpbyte = v;
 }
 
 static void set_opti(unsigned a, unsigned r)
@@ -449,7 +454,7 @@ static void set_adi2(unsigned a, unsigned r)
     OUT(adi_base, save); io_delay();
 }
 
-/* Registers 0 and 1 time the primary's drives; with /2 registers 2 and 3,
+/* Registers 0 and 1 time the primary's drives; with /P:2 registers 2 and 3,
  * taken as the second port's (LION3.SYS loads them by bus class, as it does
  * 0 and 1; not yet confirmed on a card). */
 static void set_lion3(unsigned a, unsigned r)
@@ -461,7 +466,7 @@ static void set_lion3(unsigned a, unsigned r)
     lion_exit();
 }
 
-/* /2 on the SiS VL-IDE: before the drives at 170h are looked for, Tyan's
+/* /P:2 on the SiS VL-IDE: before the drives at 170h are looked for, Tyan's
  * T507P.SYS sequence (the SiS kit's driver for second-channel drives,
  * which writes it once at load): the wait-state byte as last written (else
  * 77h, as T507P.SYS writes), then F5h. Bit 6 of that byte may be what turns
@@ -491,7 +496,7 @@ static void sis_sec_on(void)
         out_kv("Channel", "the SiS handshake failed (1F2h read %02Xh after F3h): F5h not written", v);
 }
 
-/* /2 on the Lion3+: its second port (170h) answers only with register 6
+/* /P:2 on the Lion3+: its second port (170h) answers only with register 6
  * bit 7 set, which the vendor's IDEPORT2.SYS sets and LION3.SYS leaves
  * clear. Turned on before the drives are looked for, unless something else
  * already answers at 170h (its status port not floating). Returns 0 and
@@ -512,7 +517,7 @@ static int lion_sec_on(char *why)
     return 1;
 }
 
-/* /2 on the 2015PL: its secondary connector answers only with register 04h
+/* /P:2 on the 2015PL: its secondary connector answers only with register 04h
  * bit 5 set, which the vendor's 2015PL.SYS clears at start-up and sets
  * with /2:ON. Turned on before the drives are looked for, unless something
  * else already answers at 170h; the other bits (bit 0: /T:33) are kept.
@@ -609,8 +614,9 @@ static int lv_promise(int pio, char *what)
      * unlock's |= 80h, |= 01h in config mode and & 7Fh afterwards). The
      * XTIDE Universal BIOS sets it with speed 7: on an Octek VL-COMBO with
      * a PDC20230-C only this bit made the chip faster. So it is set at
-     * level 2 and up on the PDC20230-C, at level 5 only on the PDC20630,
-     * and cleared otherwise.
+     * level 3 and up on the PDC20230-C, at level 5 only on the PDC20630,
+     * and cleared otherwise. Not at level 2: its cycle is about 6 clocks,
+     * 180 ns at 33 MHz, and PIO 2 needs 240, which speed 7 alone gives.
      * With /IORDY:ON, levels 3-5 on the PDC20630 use its IORDY mode (1F4h
      * bits 4, 5) for a drive that has IORDY and PIO 3, in place of fast mode:
      * HardTime found it the chip's fastest, whatever the 1F3h speed, fast and
@@ -623,7 +629,7 @@ static int lv_promise(int pio, char *what)
         { 21, 20, 17, 16, 13, 12, 9, 8 } };     /* bit 6 set */
     unsigned char s2 = IN(0x1F2), s3 = IN(0x1F3), s4 = IN(0x1F4), rt, s = 7, fb = 0, io = 0;
     int slow_bus = tps >= 29400UL;                  /* 34 MHz or slower */
-    int mx = pio == 5 || (!pr_630 && pio >= 2), fast = pio >= 3;
+    int mx = pio == 5 || (!pr_630 && pio >= 3), fast = pio >= 3;
     if (pio == 0) s = 0;
     else if (pio <= 2) {
         unsigned need = clk(pio_t0[pio]);
@@ -640,15 +646,15 @@ static int lv_promise(int pio, char *what)
         /* HardTime at 25 and 33 MHz (bit 6 set): a dword takes two cycles of
          * the table's clocks. By that, fast mode is 7 on the PDC20630 (max
          * changes nothing there). With max on the PDC20230-C (fast mode
-         * changes nothing there) a dword takes 12 clocks: 7 + 5 on reads,
-         * and 5 is the shortest cycle (one run's writes were 6 + 6). With
-         * bit 6 clear neither has been timed: taken to save the same 3 and
-         * 1 clocks. Where max and fast are both set the table says "max"
+         * changes nothing there) a dword takes 12 clocks, reads and writes
+         * alike: two cycles of 6 (a 16-bit write takes 6 too; a 16-bit read
+         * takes 7, the fastest the CPU reads any chip). With bit 6 clear
+         * neither has been timed: taken to save the same 2 and 1 clocks. Where max and fast are both set the table says "max"
          * alone, to keep the line short. IORDY mode on the PDC20630 gives the
          * same times as max on the PDC20230-C. */
         int f = fast && pr_fast_bits() != 0;
         pv_cyc = pc[slow_bus][s];
-        if (s == 7 && (pr_630 ? f : mx)) { pv_cyc -= pr_630 && !io ? 1 : 3; pv_est = !slow_bus; }
+        if (s == 7 && (pr_630 ? f : mx)) { pv_cyc -= pr_630 && !io ? 1 : 2; pv_est = !slow_bus; }
         sprintf(pv_x, "speed %u%s", s, io ? ", IORDY" : mx ? ", max" : f ? ", fast" : "");
         return 1;
     }
@@ -714,7 +720,7 @@ static int lv_sis(int pio, char *what)
      *   4. what 1F2h reads
      * A wait state measured 2 clocks a cycle at 33 MHz (below), but the
      * levels are still an even spread, not worked out from it. The secondary channel is set to 7, the slowest.
-     * With /2 it follows Tyan's T507P.SYS 1.1, the SiS kit's driver for
+     * With /P:2 it follows Tyan's T507P.SYS 1.1, the SiS kit's driver for
      * drives on the second channel: the wait states, then F5h instead of
      * B5h, three reads and no third byte. Bit 6 may be what turns the
      * second channel on (not confirmed). The SiS README loads T507P.SYS
@@ -766,7 +772,7 @@ static int lv_sis(int pio, char *what)
                 "the PIO 3 bit and the buffers are left as they were%s. A wait state is "
                 "about 2 clocks (measured at 33 MHz); the levels are an even spread, not worked out from it",
                 n, b, o, sis_kept ? "as last written" : "the slowest: no setting known",
-                (pf >= 0 || opt_pw >= 0) ? " (/PF and /PW are ignored with /2)" : "");
+                (pf >= 0 || opt_pw >= 0) ? " (/PF and /PW are ignored with /P:2)" : "");
         sis_tim = b; sis_kept = 1; sis_bios = 0; g_vpbyte = b;
         return 1;
     }
@@ -1069,7 +1075,7 @@ static unsigned char pr_iordy_bits(void)
     return (unsigned char)(((dr[0].kind && dr[0].iordy && dr[0].maxpio >= 3) ? 0x10 : 0) | ((dr[1].kind && dr[1].iordy && dr[1].maxpio >= 3) ? 0x20 : 0));
 }
 static const struct chan *PRI = &chans[0];
-static const struct chan *CHN = &chans[0];      /* the channel being set: chans[1] with /2 */
+static const struct chan *CHN = &chans[0];      /* the channel being set: chans[1] with /P:2 */
 
 static unsigned long sec_sum(void)
 {
@@ -1571,7 +1577,7 @@ static void usage_text(int paged)
 {
     int i;
     say("Usage: VLBPIO                 interactive: shows the speeds, asks, sets, checks\n"
-        "       VLBPIO pio [controller] [/2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]\n"
+        "       VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]\n"
         "              [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]\n\n"
         "pio         0-5: 0 = the controller's slowest setting, 5 = its fastest,\n"
         "            1-4 = the closest setting to ATA PIO mode 1-4 that isn't faster\n"
@@ -1580,7 +1586,7 @@ static void usage_text(int paged)
     for (i = 0; ctls[i].name; i++) say(" %s", ctls[i].name);
     say("\n            or DRIVE: leave the controller alone and set only the drives'\n"
         "            PIO mode (for jumper-configured cards)\n"
-        "/2          the secondary channel (170h) instead of the primary: qdi\n"
+        "/P:2        the secondary channel (170h) instead of the primary: qdi\n"
         "            (QD6580), umc, 2015pl, sis, lion3, winbond (turns the 2015PL's\n"
         "            and Lion3+'s second port on)\n");
     if (paged && isatty(fileno(stdout))) {
@@ -1590,14 +1596,14 @@ static void usage_text(int paged)
     }
     say("/V          show the detection sequence\n"
         "/BUS:n      VL-bus clock in MHz (default: measured)\n"
-        "/PF:ON|OFF  read prefetch on or off. On by default for opti, holtek, cmd and\n"
-        "            adi2, the QD6580, and via at level 5; otherwise sis, winbond, via\n"
-        "            and via496 only with /PF:ON\n"
+        "/PF:ON|OFF  read prefetch on or off. On by default for opti, cmd, adi2, the\n"
+        "            HT-6560A and QD6580, and via at level 5; the HT-6560B, sis,\n"
+        "            winbond, via and via496 only with /PF:ON\n"
         "            Not under Windows with cmd: its read ahead has hardware bugs\n"
         "/PW:ON|OFF  posted writes on or off (opti, sis, winbond, QD6580; holtek B: its\n"
         "            FIFO)\n"
         "            Without /PW they are left as they are. Check writes with IDETEST.\n");
-    say("/IORDY:ON|OFF  IORDY on or off (winbond). Default: on, but off with /2\n"
+    say("/IORDY:ON|OFF  IORDY on or off (winbond). Default: on, but off with /P:2\n"
         "            PDC20630: /IORDY:ON uses its IORDY mode at levels 3-5 (writes hung)\n"
         "/32         check 32-bit reads too (16 sectors at a time)\n"
         "/R:rr=vv    after the level is set, write hex value vv to chip register rr\n"
@@ -1623,7 +1629,7 @@ static int vx_end(int rc)
     return rc == 5 ? VX_ERROR : rc;
 }
 
-/* VLBPIO= holds the primary channel's level. With /2 only the SiS byte
+/* VLBPIO= holds the primary channel's level. With /P:2 only the SiS byte
  * matters (it holds both channels' wait states): it is stored with the
  * primary's level as it was known, else 0. */
 static void save_env(const char *name, int pio)
@@ -1722,7 +1728,7 @@ static int ask_yn(const char *what, const char *dflt)
     return k == 'Y' ? 1 : k == 'N' ? 0 : k == 13 ? -1 : -2;
 }
 
-/* The chips with a timing of its own per channel that VLBPIO can set (/2) */
+/* The chips with a timing of its own per channel that VLBPIO can set (/P:2) */
 static int two_chan(const char *name)
 {
     return !strcmp(name, "2015pl") || !strcmp(name, "lion3") || !strcmp(name, "sis") || !strcmp(name, "umc")
@@ -1868,7 +1874,7 @@ static const struct extra extras[] = {
     { "via496",  3, 0, 0, "Read prefetch hasn't been tried on this chip." },
     { "qdi",     1, 0, 1, 0 },
     { "winbond", 2, 0, 1, "Prefetch gave trouble on this chip in tests." },
-    { "holtek",  1, 1, 0, 0 },
+    { "holtek",  1, 1, 0, 0 },                      /* the HT-6560B: off, see ask_extras */
     { "opti",    1, 3, 0, 0 },
     { "add2",    2, 0, 0, "Read ahead gave wrong data on this chip in tests with some CF cards." },
     { "adi2",    1, 0, 0, 0 },
@@ -1893,6 +1899,7 @@ static int ask_extras(const char *name, int level, int atapi)
     pf = e->pf; pw = e->pw;
     if ((!strcmp(name, "qdi") && !qdi_6580) || (!strcmp(name, "sis") && g_sec)) pf = pw = 0;
     if (!strcmp(name, "holtek") && !ht_b) pw = 0;
+    if (!strcmp(name, "holtek") && ht_b) pf = 2;
     if (!strcmp(name, "via") && level == 5) pf = 1;
     if (pf && atapi) {
         out_info("Prefetch isn't offered: an ATAPI drive is on the channel.");
@@ -1901,6 +1908,7 @@ static int ask_extras(const char *name, int level, int atapi)
     }
     if (pf) {
         if (e->note) out_info("%s", e->note);
+        if (!strcmp(name, "holtek") && ht_b) out_info("Prefetch makes reads slower on the HT-6560B.");
         r = ask_yn(e->one ? "Read prefetch and posted writes" : "Read prefetch", ex_dflt(pf, pf_given, opt_pf));
         if (r == -2) return 0;
         if (r >= 0) { opt_pf = r; pf_given = 1; }
@@ -1954,7 +1962,7 @@ static void cmd_text(char *t, const char *name, int level, unsigned given10)
 {
     int i;
     t += sprintf(t, "VLBPIO %d %s", level, name);
-    if (g_sec) t += sprintf(t, " /2");
+    if (g_sec) t += sprintf(t, " /P:2");
     if (given10) t += sprintf(t, " /BUS:%u", given10 / 10);
     if (pf_given && opt_pf >= 0) t += sprintf(t, " /PF:%s", opt_pf ? "ON" : "OFF");
     if (opt_pw >= 0) t += sprintf(t, " /PW:%s", opt_pw ? "ON" : "OFF");
@@ -2079,7 +2087,7 @@ int main(int argc, char **argv)
             if (!stricmp(a, "?") || !stricmp(a, "H") || !stricmp(a, "HELP")) { usage_text(1); return 0; }
             else if (!stricmp(a, "V")) verbose = 1;
             else if (!strcmp(a, "32")) g_chk32 = 1;
-            else if (!strcmp(a, "2")) pick_chan(1);
+            else if (!stricmp(a, "P:2")) pick_chan(1);
             else if (!strnicmp(a, "BUS:", 4) && atoi(a + 4) >= 8 && atoi(a + 4) <= 66) bus10 = (unsigned)atoi(a + 4) * 10;
             else if (!strnicmp(a, "LOG:", 4) && a[4]) logname = a + 4;
             else if (!stricmp(a, "PF:ON")) { opt_pf = 1; pf_given = 1; }

@@ -418,6 +418,16 @@ words), is
 In ns: t × the bus clock per word (30 ns at 33.3 MHz, 40 at 25, 25 at 40),
 twice that per dword.
 
+**About 0.6 clocks of every constant is HardTime's own.** The timer is read before and after each sector, about 4.7 µs a sector at 33.3 MHz (7 µs at 25): 18 ns a word, or 37 ns a dword. The Promise chips show it: their speeds of 21, 20, 17, 16, 13, 12, 9 and 8 clocks all measure 17–21 ns over. Less that, nearly every time measured on any chip is a whole number of clocks. HARDTIME.CSV and the table below are as measured, with it in.
+
+**The short form.** With HardTime's own time off, a 32-bit read on an Am5x86-133 is
+
+    clocks = 2 × active + max(2 × recovery + extra, recovery + gap)
+
+with two whole numbers per chip and prefetch state. CHIP-LIST's "Extra" column and "Cycle time and speed" give them. The emulated chips in 86Box run
+at the same pace (`hdc_ide_*.c`), writes and 16-bit transfers included, and
+HardTime run in 86Box matches the real cards to about half a clock.
+
 What it shows:
 
 - On every chip fitted, each active or recovery clock costs exactly one bus
@@ -436,8 +446,12 @@ What it shows:
   4 at ×3. Cells the chip's own timing limits (long recovery, or prefetch
   on at r ≥ 7) are the same at both multipliers.
 - The constant is about 0.5 clocks (15–18 ns) on the HT-6560A and B, the
-  QDI chips, the VIA and the CMD 640. Other chips add clocks of their own:
-  the OPTi 4.6 on reads and 3.8 on writes, the Winbond 9.6 with prefetch off
+  QDI chips, the VIA and the CMD 640: HardTime's own time, so these chips add
+  nothing at long recoveries. The OPTi's 4.6 on reads (3.8 on writes) is its
+  address setup, which HardTime leaves at 4 clocks; VLBPIO sets 1 to 3 at
+  levels 1–5, so it is that much faster there. (The CMD 640 was timed at its
+  longest setup too, 5 clocks.) Other chips add clocks of their own, the 0.6
+  included: the Winbond 9.6 with prefetch off
   and 2.6 with it on, the Lion3+ 8.6 on 16-bit reads, the ADI/2 2.5.
 - The CPU-bound limit for 16-bit reads at ×4 is active + 7.6 clocks on the
   VIA, QD6500 and QD6580, and active + 8.6 on the HT-6560A with prefetch off.

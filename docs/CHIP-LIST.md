@@ -8,45 +8,46 @@ One row per chip; the details for each are in its own section below.
 - **Latency:** IDETEST's average random read, in ms.
 - **32-bit:** a percentage: how much faster 32-bit reads of the data port were than 16-bit, in IDETEST's data-port test at the card's best setting; Y = 32-bit data-port transfers worked, with no IDETEST figure; N/A = 32-bit transfers aren't available; ? = not known; †, ‡ and ⹋ = see the notes under the table.
 - **Prefetch:** a percentage: how much faster IDETEST's raw-test reads (1.4 MB or more, sequential) were with read prefetch (read ahead) on than off, at the card's best setting; Y = the chip has a prefetch setting, not yet compared that way; Fails = with it on, reads failed verify or the machine hung; N = no prefetch setting (also where no driver, BIOS, datasheet or other source shows a way to turn it on).
+- **Extra:** not a speed but what links cycle time to speed: the bus clocks a 32-bit read takes beyond its two cycles, as extra/gap. The first is added to every read; the second is the shortest wait between two reads. 0/0 = all of the cycle time turns into speed. Measured, with prefetch as VLBPIO leaves it; blank = not measured, – = doesn't fit. [Cycle time and speed](#cycle-time-and-speed) has the formula and the other prefetch state.
 
-| Name | PIO | Config | Read § | Write § | Latency § | 32-bit | Prefetch |
-|---|---|---|---|---|---|---|---|
-| [Adaptec AIC-25PC10](#adaptec-aic-25pc10) | MWDMA | Software |  |  |  | ? | Y |
-| [ADD2 DW729](#add2-dw729) | PIO-3 | Software | 6640 | 5523 | 0.36 | N/A † | Fails |
-| [Appian ADI/2](#appian-adi2) | PIO-4 | Software | 9106 | 10165 | 0.41 | +52% | Y |
-| [Atronics IDE-2015PL](#atronics-ide-2015pl) | PIO-4 | Software | 7480 | 7124 | 0.35 | +421% ‡ | N |
-| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N |
-| [CMD PCI0640B](#cmd-pci0640b) | PIO-4 | Software | 10021 | 9441 | 0.40 | +90% † | Y |
-| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N |
-| [GoldStar GM82C711](#goldstar-gm82c711) | PIO-2 | Jumper | 5169 | 4676 | 0.37 | +25% | N |
-| [GoldStar GM82C712](#goldstar-gm82c712) | PIO-2 | Jumper | 5082 | 4634 | 0.38 | +25% | N |
-| [Holtek HT6560A](#holtek-ht6560a) | PIO-4 | Both | 9213 | 8671 | 0.43 | +46% | Y |
-| [Holtek HT6560B](#holtek-ht6560b) | PIO-4 | Both | 7618 | 9249 | 0.45 | +50% | Y |
-| [Lion 3+](#lion-3) | PIO-4 | Both | 8632 | 11799 | 0.33 | +56% | N |
-| [Mach Speed GTK6189](#mach-speed-gtk6189) | PIO-1? | None |  |  |  | ? | N |
-| [OPTI 82C611](#opti-82c611) | PIO-3 | Both |  |  |  | ? | N |
-| [OPTI 82C611A](#opti-82c611a) | PIO-4 | Both | 12292 | 11411 | 0.20 | +89% | +36% |
-| [Opus Op VIC1](#opus-op-vic1) | PIO-2? | Software |  |  |  | ? | N |
-| [Opus Op VIC3](#opus-op-vic3) | PIO-2? | Software |  |  |  | ? | N |
-| [PiC 1288A-125](#pic-1288a-125) | PIO-2 | Jumper | 3552 | 3243 | 0.62 | N/A | N |
-| [Promise PDC-20230b](#promise-pdc-20230b) | PIO-3 | Jumper | 4262 | 4132 | 0.39 | -2% † | N |
-| [Promise PDC-20230c](#promise-pdc-20230c) | PIO-4 | Software | 9956 | 8566 | 0.19 | +48% | N |
-| [Promise PDC-20630](#promise-pdc-20630) | MWDMA | Software | 11721 ⹋ | 9665 ⹋ | 0.20 | +28% | N |
-| [QDI Vision 5500](#qdi-vision-5500) | PIO-2? | Unknown | ? | ? | ? | ? | N |
-| [QDI Vision 6500](#qdi-vision-6500) | PIO-3 | Software | 7659 | 6863 | 0.33 | +29% | N |
-| [QDI Vision 6580](#qdi-vision-6580) | PIO-4 | Software | 10143 | 10109 | 0.20 | +59% | +20% |
-| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails |
-| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% |
-| [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N |
-| [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N |
-| [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N |
-| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N |
-| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N |
-| [UMC UM8672F](#umc-um8672f) | PIO-3 | Software | 6076 | 5556 | 0.34 | +32% | N |
-| [VIA VT82C496G](#via-vt82c496g) | MWDMA | Software |  |  |  | ? | Y |
-| [VIA VT83C461](#via-vt83c461) | PIO-4 | Software | 12951 | 10990 | 0.43 | +88% | +45% |
-| [Winbond W83759AF](#winbond-w83759af) | PIO-3 | Software | 5759 | 5297 | 0.37 | +49% | Fails |
-| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N |
+| Name | PIO | Config | Read § | Write § | Latency § | 32-bit | Prefetch | Extra |
+|---|---|---|---|---|---|---|---|---|
+| [Adaptec AIC-25PC10](#adaptec-aic-25pc10) | MWDMA | Software |  |  |  | ? | Y |  |
+| [ADD2 DW729](#add2-dw729) | PIO-3 | Software | 6640 | 5523 | 0.36 | N/A † | Fails | – |
+| [Appian ADI/2](#appian-adi2) | PIO-4 | Software | 9106 | 10165 | 0.41 | +52% | Y | 2/8 |
+| [Atronics IDE-2015PL](#atronics-ide-2015pl) | PIO-4 | Software | 7480 | 7124 | 0.35 | +421% ‡ | N | 0/0 |
+| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N |  |
+| [CMD PCI0640B](#cmd-pci0640b) | PIO-4 | Software | 10021 | 9441 | 0.40 | +90% † | Y | 0/12 |
+| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N |  |
+| [GoldStar GM82C711](#goldstar-gm82c711) | PIO-2 | Jumper | 5169 | 4676 | 0.37 | +25% | N |  |
+| [GoldStar GM82C712](#goldstar-gm82c712) | PIO-2 | Jumper | 5082 | 4634 | 0.38 | +25% | N |  |
+| [Holtek HT6560A](#holtek-ht6560a) | PIO-4 | Both | 9213 | 8671 | 0.43 | +46% | Y | 0/0 |
+| [Holtek HT6560B](#holtek-ht6560b) | PIO-4 | Both | 7618 | 9249 | 0.45 | +50% | Y | 0/5 |
+| [Lion 3+](#lion-3) | PIO-4 | Both | 8632 | 11799 | 0.33 | +56% | N | 9/0 |
+| [Mach Speed GTK6189](#mach-speed-gtk6189) | PIO-1? | None |  |  |  | ? | N |  |
+| [OPTI 82C611](#opti-82c611) | PIO-3 | Both |  |  |  | ? | N |  |
+| [OPTI 82C611A](#opti-82c611a) | PIO-4 | Both | 12292 | 11411 | 0.20 | +89% | +36% | 0/0 |
+| [Opus Op VIC1](#opus-op-vic1) | PIO-2? | Software |  |  |  | ? | N |  |
+| [Opus Op VIC3](#opus-op-vic3) | PIO-2? | Software |  |  |  | ? | N |  |
+| [PiC 1288A-125](#pic-1288a-125) | PIO-2 | Jumper | 3552 | 3243 | 0.62 | N/A | N |  |
+| [Promise PDC-20230b](#promise-pdc-20230b) | PIO-3 | Jumper | 4262 | 4132 | 0.39 | -2% † | N |  |
+| [Promise PDC-20230c](#promise-pdc-20230c) | PIO-4 | Software | 9956 | 8566 | 0.19 | +48% | N | 0/0 |
+| [Promise PDC-20630](#promise-pdc-20630) | MWDMA | Software | 11721 ⹋ | 9665 ⹋ | 0.20 | +28% | N | 0/0 |
+| [QDI Vision 5500](#qdi-vision-5500) | PIO-2? | Unknown | ? | ? | ? | ? | N |  |
+| [QDI Vision 6500](#qdi-vision-6500) | PIO-3 | Software | 7659 | 6863 | 0.33 | +29% | N | 0/9 |
+| [QDI Vision 6580](#qdi-vision-6580) | PIO-4 | Software | 10143 | 10109 | 0.20 | +59% | +20% | 0/3 |
+| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails |  |
+| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% | 2/0 |
+| [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N |  |
+| [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N |  |
+| [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N |  |
+| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N |  |
+| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N |  |
+| [UMC UM8672F](#umc-um8672f) | PIO-3 | Software | 6076 | 5556 | 0.34 | +32% | N | 2/11 |
+| [VIA VT82C496G](#via-vt82c496g) | MWDMA | Software |  |  |  | ? | Y |  |
+| [VIA VT83C461](#via-vt83c461) | PIO-4 | Software | 12951 | 10990 | 0.43 | +88% | +45% | 0/9 |
+| [Winbond W83759AF](#winbond-w83759af) | PIO-3 | Software | 5759 | 5297 | 0.37 | +49% | Fails | 11/0 |
+| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N |  |
 
 § Measured on OPTi 495sx MV008 Motherboard, fastest RAM, AMD 486DX4-133Mhz, 33 MHz VL bus
 
@@ -65,11 +66,13 @@ One row per chip; the details for each are in its own section below.
 What VLBPIO's levels 0–5 set on each software-programmable chip, on a VL bus of 25, 33.3, 40 and 50 MHz (one clock = 40, 30, 25 and 20 ns). Both drives get the same setting.
 
 - **Each cell:** the setting, then the cycle it gives in bus clocks and in ns. `5+8: 13, 390` is active 5 and recovery 8 clocks, a cycle of 13 clocks = 390 ns; on the OPTi the address setup comes first (`2+5+6`).
-- **The cycle** is the shortest one the drive sees, the second 16-bit word of a 32-bit transfer, as timed on real cards. On most chips it is active + recovery; the notes say where it isn't. The CPU and the chip add time between transfers, so real transfers are slower than the cycle.
+- **The cycle** is the shortest one the drive can see, so it shows whether a setting is safe for the drive, not how fast the chip is. On most chips it is active + recovery; the notes say where it isn't.
+- **Don't compare chips by their cycles.** Most chips add clocks of their own between transfers, from none on the Promise chips to 9 and more on others. [What a 32-bit read really takes](#what-a-32-bit-read-really-takes) has the measured times.
+- **Reads with prefetch off** often run about 2 clocks longer than the cycle given at short recoveries (VIA, QD6580, HT-6560A, Winbond, OPTi, ADI/2, UMC; the Lion3+ too).
 - **`~`** marks an estimate, and **`!`** a cycle under PIO 4's 120 ns: high risk.
 - **How the levels are worked out:** level 0 is the most clocks the chip takes, level 5 the fewest. Levels 1–4 are PIO 1–4: the ATA active time rounded up to whole clocks, and recovery the rest of the ATA cycle, both then held inside the chip's range. A cycle also counts as reaching a PIO mode when it is the mode's cycle rounded up to whole clocks (390 ns for PIO 1 at 33 MHz).
 - **What has been timed:** nearly every chip at 33.3 MHz, most at 25 MHz too, and the VIA VT83C461 at 40 MHz. Bus speed changed nothing in clocks on any of them, so the other speeds are worked out from the clocks. Nothing has been timed at 50 MHz.
-- **Cycle, not throughput:** a 16-bit transfer moves 2 bytes per cycle, so 240 ns is at most 8.1 MB/s and 120 ns 16.3 MB/s. A 32-bit transfer is two cycles on the IDE side.
+- **Cycle, not throughput:** a 16-bit transfer moves 2 bytes per cycle, so 240 ns is at most 8.1 MB/s and 120 ns 16.3 MB/s; no chip got near that at its fastest cycles. A 32-bit transfer is two cycles on the IDE side.
 
 What the PIO modes need, in whole clocks:
 
@@ -102,7 +105,7 @@ What the chips take:
 | VIA VT83C461 ¹ | 16+16: 32, 1280 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+1: 3, 120 | 1+1: 2, 80 ! |
 | VIA VT82C496G ⁴ | 16+16: 32, 1280 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+1: 3, 120 | 1+1: 2, 80 ! |
 | QDI QD6580 | 17+15: 32, 1280 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+2: 4, 160 | 2+2: 4, 160 |
-| QDI QD6500 (≤33 MHz strap) | 9+15: 24, 960 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+1: 3, 120 | 2+1: 3, 120 |
+| QDI QD6500 (≤33 MHz strap) ¹² | 9+15: 24, 960 | 4+6: 10, 400 | 3+3: 7, 280 | 2+3: 6, 240 | 2+1: 6, 240 | 2+1: 6, 240 |
 | Winbond W83759A ² | 17+15: 32, 1280 | 4+6: 10, 400 | 3+3: 6, 240 | 3+3: 6, 240 | 3+2: 5, 200 | 2+2: 5, 200 |
 | Holtek HT-6560B ⁷ | 15+16: 31, 1240 | 4+6: 10, 400 | 3+3: 6, 240 | 3+3: 6, 240 | 3+2: 5, 200 | 3+2: 5, 200 |
 | Holtek HT-6560A | 15+17: 32, 1280 | 4+6: 10, 400 | 3+4: 7, 280 | 2+4: 6, 240 | 2+4: 6, 240 | 2+4: 6, 240 |
@@ -112,7 +115,7 @@ What the chips take:
 | Appian ADI/2 ¹⁰ | 16+16: 32, 1280 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+1: 3, 120 | 1+1: 3, 120 |
 | Lion3+ ¹¹ | 16+16: 33, 1320 | 4+6: 11, 440 | 3+3: 7, 280 | 2+3: 6, 240 | 2+1: 4, 160 | 1+1: 3, 120 |
 | Opus VIC-X ⁴ | 15+15: 30, 1200 | 4+6: 10, 400 | 3+3: 6, 240 | 2+3: 5, 200 | 2+2: 4, 160 | 2+2: 4, 160 |
-| Promise PDC20230-C ⁵ | speed 0: 21, 840 | speed 5: 12, 480 | speed 7, max: 5, 200 | speed 7, max: 5, 200 | speed 7, max: 5, 200 | speed 7, max: 5, 200 |
+| Promise PDC20230-C ⁵ | speed 0: 21, 840 | speed 5: 12, 480 | speed 7: 8, 320 | speed 7, max: 6, 240 | speed 7, max: 6, 240 | speed 7, max: 6, 240 |
 | Promise PDC20630 ⁵ | speed 0: 21, 840 | speed 5: 12, 480 | speed 7: 8, 320 | speed 7, fast: 7, 280 | speed 7, fast: 7, 280 | speed 7, max: 7, 280 |
 | UMC UM8672 ⁹ | speed 0 (18+19): 37, 1480 | speed 8 (5+5): 10, 400 | speed 11 (3+4): 7, 280 | speed 11 (3+4): 7, 280 | speed 11 (3+4): 7, 280 | speed 11 (3+4): 7, 280 |
 | SiS VL-IDE ⁶ | wait 7: ~22, 880 | wait 4: ~16, 640 | wait 3: ~14, 560 | wait 2: ~12, 480 | wait 1: ~10, 400 | wait 0: ~8, 320 |
@@ -126,7 +129,7 @@ What the chips take:
 | VIA VT83C461 ¹ | 16+16: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+1: 4, 120 | 1+1: 2, 60 ! |
 | VIA VT82C496G ⁴ | 16+16: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+1: 4, 120 | 1+1: 2, 60 ! |
 | QDI QD6580 | 17+15: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+2: 5, 150 | 2+2: 4, 120 |
-| QDI QD6500 (≤33 MHz strap) | 9+15: 24, 720 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+1: 4, 120 | 2+1: 3, 90 ! |
+| QDI QD6500 (≤33 MHz strap) ¹² | 9+15: 24, 720 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 7, 210 | 3+1: 7, 210 | 2+1: 6, 180 |
 | Winbond W83759A ² | 17+15: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+2: 5, 150 | 2+2: 5, 150 |
 | Holtek HT-6560B ⁷ | 15+16: 31, 930 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+2: 5, 150 | 3+2: 5, 150 |
 | Holtek HT-6560A | 15+17: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+4: 7, 210 | 3+4: 7, 210 | 2+4: 6, 180 |
@@ -136,7 +139,7 @@ What the chips take:
 | Appian ADI/2 ¹⁰ | 16+16: 32, 960 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+1: 4, 120 | 1+1: 3, 90 ! |
 | Lion3+ ¹¹ | 16+16: 33, 990 | 5+8: 14, 420 | 4+4: 9, 270 | 3+3: 7, 210 | 3+1: 5, 150 | 1+1: 3, 90 ! |
 | Opus VIC-X ⁴ | 15+15: 30, 900 | 5+8: 13, 390 | 4+4: 8, 240 | 3+3: 6, 180 | 3+2: 5, 150 | 2+2: 4, 120 |
-| Promise PDC20230-C ⁵ | speed 0: 21, 630 | speed 4: 13, 390 | speed 7, max: 5, 150 | speed 7, max: 5, 150 | speed 7, max: 5, 150 | speed 7, max: 5, 150 |
+| Promise PDC20230-C ⁵ | speed 0: 21, 630 | speed 4: 13, 390 | speed 7: 8, 240 | speed 7, max: 6, 180 | speed 7, max: 6, 180 | speed 7, max: 6, 180 |
 | Promise PDC20630 ⁵ | speed 0: 21, 630 | speed 4: 13, 390 | speed 7: 8, 240 | speed 7, fast: 7, 210 | speed 7, fast: 7, 210 | speed 7, max: 7, 210 |
 | UMC UM8672 ⁹ | speed 0 (18+19): 37, 1110 | speed 5 (6+7): 13, 390 | speed 10 (4+4): 8, 240 | speed 11 (3+4): 7, 210 | speed 11 (3+4): 7, 210 | speed 11 (3+4): 7, 210 |
 | SiS VL-IDE ⁶ | wait 7: ~22, 660 | wait 4: ~16, 480 | wait 3: ~14, 420 | wait 2: ~12, 360 | wait 1: ~10, 300 | wait 0: ~8, 240 |
@@ -150,7 +153,7 @@ What the chips take:
 | VIA VT83C461 ¹ | 16+16: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 1+1: 2, 50 ! |
 | VIA VT82C496G ⁴ | 16+16: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 1+1: 2, 50 ! |
 | QDI QD6580 | 17+15: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 2+2: 4, 100 ! |
-| QDI QD6500 (>33 MHz strap) | 8+18: 26, 650 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+3: 6, 150 | 1+3: 4, 100 ! |
+| QDI QD6500 (>33 MHz strap) ¹² | 8+18: 26, 650 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+3: 7, 175 | 1+3: 5, 125 |
 | Winbond W83759A ² | 17+15: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 2+2: 5, 125 |
 | Holtek HT-6560B ⁷ | 15+16: 31, 775 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 3+2: 5, 125 |
 | Holtek HT-6560A | 15+17: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+4: 7, 175 | 2+4: 6, 150 |
@@ -160,7 +163,7 @@ What the chips take:
 | Appian ADI/2 ¹⁰ | 16+16: 32, 800 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 1+1: 3, 75 ! |
 | Lion3+ ¹¹ | 16+16: 33, 825 | 5+11: 17, 425 | 4+6: 11, 275 | 4+4: 9, 225 | 3+2: 6, 150 | 1+1: 3, 75 ! |
 | Opus VIC-X ⁴ | 15+15: 30, 750 | 5+11: 16, 400 | 4+6: 10, 250 | 4+4: 8, 200 | 3+2: 5, 125 | 2+2: 4, 100 ! |
-| Promise PDC20230-C ⁵ | speed 0: 31, 775 | speed 5: 19, 475 | speed 7, max: ~9, 225 | speed 7, max: ~9, 225 | speed 7, max: ~9, 225 | speed 7, max: ~9, 225 |
+| Promise PDC20230-C ⁵ | speed 0: 31, 775 | speed 5: 19, 475 | speed 7: 12, 300 | speed 7, max: ~10, 250 | speed 7, max: ~10, 250 | speed 7, max: ~10, 250 |
 | Promise PDC20630 ⁵ | speed 0: 31, 775 | speed 5: 19, 475 | speed 7: 12, 300 | speed 7, fast: ~11, 275 | speed 7, fast: ~11, 275 | speed 7, max: ~11, 275 |
 | UMC UM8672 ⁹ | speed 0 (18+19): 37, 925 | speed 4 (6+10): 16, 400 | speed 8 (5+5): 10, 250 | speed 10 (4+4): 8, 200 | speed 11 (3+4): 7, 175 | speed 11 (3+4): 7, 175 |
 | SiS VL-IDE ⁶ | wait 7: ~22, 550 | wait 4: ~16, 400 | wait 3: ~14, 350 | wait 2: ~12, 300 | wait 1: ~10, 250 | wait 0: ~8, 200 |
@@ -174,7 +177,7 @@ What the chips take:
 | VIA VT83C461 ¹ | 16+16: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 1+1: 2, 40 ! |
 | VIA VT82C496G ⁴ | 16+16: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 1+1: 2, 40 ! |
 | QDI QD6580 | 17+15: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 2+2: 4, 80 ! |
-| QDI QD6500 (>33 MHz strap) | 8+18: 26, 520 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+3: 7, 140 | 1+3: 4, 80 ! |
+| QDI QD6500 (>33 MHz strap) ¹² | 8+18: 26, 520 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+3: 8, 160 | 1+3: 5, 100 ! |
 | Winbond W83759A ² | 17+15: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 2+2: 5, 100 ! |
 | Holtek HT-6560B ⁷ | 15+16: 31, 620 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 3+2: 5, 100 ! |
 | Holtek HT-6560A | 15+17: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+4: 8, 160 | 2+4: 6, 120 |
@@ -184,12 +187,78 @@ What the chips take:
 | Appian ADI/2 ¹⁰ | 16+16: 32, 640 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 1+1: 3, 60 ! |
 | Lion3+ ¹¹ | 16+16: 33, 660 | 7+13: 21, 420 | 5+7: 13, 260 | 4+5: 10, 200 | 4+2: 7, 140 | 1+1: 3, 60 ! |
 | Opus VIC-X ⁴ | 15+15: 30, 600 | 7+13: 20, 400 | 5+7: 12, 240 | 4+5: 9, 180 | 4+2: 6, 120 | 2+2: 4, 80 ! |
-| Promise PDC20230-C ⁵ | speed 0: 31, 620 | speed 4: 20, 400 | speed 7, max: ~9, 180 | speed 7, max: ~9, 180 | speed 7, max: ~9, 180 | speed 7, max: ~9, 180 |
+| Promise PDC20230-C ⁵ | speed 0: 31, 620 | speed 4: 20, 400 | speed 7: 12, 240 | speed 7, max: ~10, 200 | speed 7, max: ~10, 200 | speed 7, max: ~10, 200 |
 | Promise PDC20630 ⁵ | speed 0: 31, 620 | speed 4: 20, 400 | speed 7: 12, 240 | speed 7, fast: ~11, 220 | speed 7, fast: ~11, 220 | speed 7, max: ~11, 220 |
 | UMC UM8672 ⁹ | speed 0 (18+19): 37, 740 | speed 3 (8+12): 20, 400 | speed 6 (5+7): 12, 240 | speed 9 (4+5): 9, 180 | speed 10 (4+4): 8, 160 | speed 11 (3+4): 7, 140 |
 | SiS VL-IDE ⁶ | wait 7: ~22, 440 | wait 4: ~16, 320 | wait 3: ~14, 280 | wait 2: ~12, 240 | wait 1: ~10, 200 | wait 0: ~8, 160 |
 | ATronics 2015PL ⁶ | default: 32, 640 | default: 32, 640 | default: 32, 640 | PIO 3: 11, 220 | PIO 4: 10, 200 | PIO 4, 40 MHz: 8, 160 |
 | SiS 85C407 / MIC491 ⁶ | Normal: ? | Normal: ? | Medium: ? | Fast: ? | Fast: ? | Fast: ? |
+
+### What a 32-bit read really takes
+
+Bus clocks per 32-bit read of the data port at each VLBPIO level, everything the CPU and the chip add included: measured on real cards at a 33.3 MHz bus with an Am5x86-133 and CompactFlash cards. Fewer is faster. This is the table to compare chips by.
+
+- **Prefetch:** as VLBPIO leaves it without `/PF`; the second row of a chip has it the other way.
+- **Most, KB/s:** what level 5 comes to at 33.3 MHz if nothing else took time. Disk reads reach about 90% of it.
+- **Extra:** extra/gap in bus clocks, for the formula under the table.
+- **`~`** is worked out, not measured.
+- **At 25 MHz** the clocks are the same on every chip timed there. A slower CPU adds a clock or so to the fastest settings.
+
+| Chip | Prefetch | Extra | Level 0 | 1 | 2 | 3 | 4 | 5 | Most, KB/s |
+|---|---|---|---|---|---|---|---|---|---|
+| VIA VT83C461 | off, on at 5 | 0/9 ᵉ | 64 | 27 | 21 | 18 | 16 | 9 | 14,500 |
+| VIA VT83C461 | on, off at 5 | 0/3 | 64 | 26 | 16 | 12 | 10 | 14 | 9,300 |
+| OPTi 82C611A ᵃ | on | 0/0 | ~74 | ~26 | ~16 | ~14 | ~12 | ~10 | 13,000 |
+| Holtek HT-6560B | off | 0/5 ᶠ | 62 | 26 | 17 | 14 | 10 | 10 | 13,000 |
+| Holtek HT-6560B | on | 0/11 | 62 | 29 | 23 | 20 | 19 | 19 | 6,900 |
+| Promise PDC20230-C | – | 0/0 | 42 | 26 | 16 | 12 | 12 | 12 | 10,900 |
+| Holtek HT-6560A | on | 0/0 | 64 | 26 | 16 | 14 | 14 | 12 | 10,900 |
+| Holtek HT-6560A | off | 0/10 | 64 | 28 | 22 | 20 | 20 | 18 | 7,200 |
+| QDI QD6580 | on | 0/3 ᵍ | 64 | 26 | 17 | 13 | 12.5 | 12.5 | 10,400 |
+| QDI QD6580 | off | 0/9 | 64 | 27 | 21 | 18 | 17 | 15 | 8,700 |
+| Appian ADI/2 | on or off | 2/8 | 66 | 28 | 20 | 17 | 15 | 13 | 10,000 |
+| Promise PDC20630 ᵇ | – | 0/0 | 42 | 26 | 16 | 14 | 14 | 14 | 9,300 |
+| ATronics 2015PL | – | 0/0 | 40 | 40 | 40 | 22 | 16 | 14 | 9,300 |
+| CMD PCI0640B ᶜ | on | 0/12 | 66 | 26 | 20 | 16 | 16 | 14 | 9,300 |
+| Lion3+ | – | 9/0 | 75 | 37 | 27 | 23 | 19 | 15 | 8,700 |
+| Dataworld ADD2 ᵈ | off | ᵈ | 36 | 26 | 24 | 22 | 22 | 16 | 8,100 |
+| Dataworld ADD2 ᵈ | on | 10/0 | 50 | 36 | 26 | 22 | 16 | 14 | 9,300 |
+| QDI QD6500 | – | 0/9 | 48 | 27 | 21 | 19 | 19 | 17 | 7,700 |
+| SiS VL-IDE | off | 2/0 | 46 | 34 | 30 | 26 | 22 | 19 | 6,900 |
+| SiS VL-IDE | on | -3/0 | 41 | 29 | 25 | 21 | 17 | | |
+| UMC UM8672 | – | 2/11 | 80 | 30 | 23 | 21 | 21 | 21 | 6,200 |
+| Winbond W83759A | off | 11/0 | 75 | 37 | 27 | 23 | 21 | 21 | 6,200 |
+| Winbond W83759A | on | 2/0 | 66 | 28 | 18 | 14 | 12 | 12 | 10,900 |
+
+#### Cycle time and speed
+
+A 32-bit read is two 16-bit cycles on the cable, plus what the chip adds. Fitted to every setting measured, a few hundred on most chips, it comes out in whole clocks:
+
+`clocks = 2 × active + the longer of (2 × recovery + extra) and (recovery + gap)`
+
+`KB/s = 3,906 × bus MHz ÷ clocks` (130,200 ÷ clocks at 33.3 MHz)
+
+- **Extra 0, gap 0** (Promise, OPTi and HT-6560A with prefetch on): speed follows the cycle time exactly. This is why the Promise chips do well with cycles that look slow.
+- **Extra above 0** (Lion3+, Winbond with prefetch off): every read pays it, at any setting. A shorter cycle helps less than it seems to.
+- **Gap above 0:** only recoveries shorter than the gap pay it. Below that a shorter recovery saves half of what it should, so a short active time is worth more.
+- **Prefetch** mostly shrinks the gap, since the next word is waiting when the CPU asks. The HT-6560B is the exception: its gap grows from 5 to 11.
+- **CMD:** its 12 is different: the two recoveries together take at least 12 clocks (10 with active 2 or 3).
+- **What counts as active and recovery:** the OPTi's address setup is part of active, the Lion3+'s added clock and the ATronics' three are in the cycle, the Winbond's active 2 and the ADI/2's active 1 count as 3 and 2, and the QD6500's recoveries under 4 count as 4. Promise, SiS and ATronics have no separate active and recovery: take their cycle twice, plus extra.
+- **With an Am5x86-133.** On the VIA, a DX4-100 made the gap with read ahead off 12 clocks instead of 9, and the fastest read with it on 12 clocks instead of 9.
+
+ᵃ OPTi: timed with the address setup at 4 clocks only, where a read took 2 × (setup + active + recovery) with prefetch on; the levels are worked out from that. Level 5's sum is 8, but its disk reads (12,292 KB/s) put it at about 10.
+
+ᵇ PDC20630: PIO only. With multiword DMA between the drive and the chip its disk reads reached 11,721 KB/s, against 8,462 with PIO. IORDY mode takes 12 clocks, but disk writes hung with it.
+
+ᶜ CMD: timed with the address setup at 5 clocks only. VLBPIO sets less at levels 1–5, and the disk reads at level 5 (10,021 KB/s) show it is a clock or more faster than given.
+
+ᵈ ADD2: 16-bit transfers only, so two 16-bit reads. With read ahead off the recovery doesn't count: each takes active + 8 clocks.
+
+ᵉ VIA: from recovery 10 on, with read ahead off, the gap is 13. No read took under 9 clocks with it on, or 14 with it off.
+
+ᶠ HT-6560B: at recovery 2 a read takes 2 × active + 4, without the gap.
+
+ᵍ QD6580: no read took under 12 clocks.
 
 ### Notes
 
@@ -201,19 +270,21 @@ What the chips take:
 
 ⁴ VIA VT82C496G and Opus VIC-X: not timed on a card. The register format is read from the Award BIOS (VT82C496G) and the vendor's drivers (VIC-X).
 
-⁵ Promise: clocks per speed from MR BIOS 3.21. The bus clock bit (`1F3h` bit 6) is set on a bus of 34 MHz or slower and clear on a faster one, which gives the two sets of clocks: 21, 20, 17, 16, 13, 12, 9, 8 and 31, 28, 26, 25, 20, 19, 15, 12 for speeds 0–7. With the bit set, both chips measured those clocks at 25 and 33.3 MHz, and speed 7 measured 7 clocks with fast mode on the PDC20630. IORDY mode on the PDC20630 and the maximum speed bit on the PDC20230-C each made a 32-bit read 12 clocks, 7 for the first word and 5 for the second, so transfers average 6 clocks a word. With the bus clock bit clear none has been timed; the estimates take them to save the same 1 and 3 clocks. "max" is the maximum speed bit; on the PDC20630 it changes nothing, and its level 5 is fast mode too. The PDC20630's levels 3–5 use fast mode, not IORDY mode: with IORDY mode on, writes to the disk hung the PC on Douglar's board. VLBPIO sets IORDY mode only when asked (5 clocks, 150 ns at 33.3 MHz; about 9 clocks over 34 MHz). Fast mode is set only for a drive that lists PIO 3 or better; with a slower drive the PDC20630's levels 3–5 are the same as level 2.
+⁵ Promise: clocks per speed from MR BIOS 3.21. The bus clock bit (`1F3h` bit 6) is set on a bus of 34 MHz or slower and clear on a faster one, which gives the two sets of clocks: 21, 20, 17, 16, 13, 12, 9, 8 and 31, 28, 26, 25, 20, 19, 15, 12 for speeds 0–7. With the bit set, both chips measured those clocks at 25 and 33.3 MHz, and speed 7 measured 7 clocks with fast mode on the PDC20630. IORDY mode on the PDC20630 and the maximum speed bit on the PDC20230-C each made a 32-bit read and a 32-bit write 12 clocks: two cycles of 6. Both chips run one cycle straight after another, with no clocks added. With the bus clock bit clear the clocks look a little longer than MR BIOS's table (speed 0 about 32, speed 2 about 27.5 on a 33.3 MHz bus), and fast mode and maximum speed haven't been timed; the estimates take them to save the same 1 and 2 clocks. The PDC20230-C gets maximum speed from level 3 up: at level 2 its 180 ns cycle would be too short for a PIO 2 drive. "max" is the maximum speed bit; on the PDC20630 it changes nothing, and its level 5 is fast mode too. The PDC20630's levels 3–5 use fast mode, not IORDY mode: with IORDY mode on, writes to the disk hung the PC on Douglar's board. VLBPIO sets IORDY mode only when asked (6 clocks, 180 ns at 33.3 MHz; about 10 clocks over 34 MHz). Fast mode is set only for a drive that lists PIO 3 or better; with a slower drive the PDC20630's levels 3–5 are the same as level 2.
 
 ⁶ SiS VL-IDE: timed at 33.3 MHz only: 8 clocks at wait state 0 and 2 more for each wait state, on reads. The prefetch buffer takes 2 off, and writes are longer. The other speeds assume bus clocks. ATronics 2015PL: the vendor driver's tables, a set for each bus speed; the cycle is the count in register `01h` + 3 clocks (timed at 33.3 MHz only, 32-bit). Level 5 uses the PIO 4 values of the next slower bus where they differ. 16-bit transfers don't follow the setting. SiS 85C407: what its three BIOS settings are in ns isn't known.
 
-⁷ Holtek HT-6560B: level 5 keeps active 3. Every active-2 setting tried except 2 + 16 failed, with three different cards, and left the card not answering until a reset; active 3 passed down to 3 + 2.
+⁷ Holtek HT-6560B: level 5 keeps active 3. Every active-2 setting tried except 2 + 16 failed, with three different cards, and left the card not answering until a reset; active 3 passed down to 3 + 2. VLBPIO leaves prefetch off: with it on, every read is slower.
 
 ⁸ Dataworld ADD2: 16-bit transfers only. With read ahead off, as VLBPIO leaves it, the chip ignores the recovery: a read takes active + 8 clocks and a write active + 9, timed at 25 and 33.3 MHz with the CPU at four times the bus clock, so another CPU may differ. With read ahead on, a read takes active + recovery + 5, counting each as 2 at least. Level 0 (also where VLBPIO falls back after a failed check) is active and recovery equal at PIO 0's cycle, not the slowest 16 + 16. On a TS4GCF card at 33.3 MHz settings with 26–30 clocks of active + recovery (active 11–16 with recovery 10–16) failed or stopped answering, and one run hung at 14 + 16; 10 + 10 and everything faster passed. At 25 MHz the same card passed every setting, those included, so the failures follow neither the clock count nor the time in ns; the card may have been at fault.
 
-⁹ UMC UM8672: from Linux's umc8672 table, read as active = high nibble + 3 and recovery = low nibble + 4 clocks, which the measured times fit at 25 and 33.3 MHz. Levels 1–4 take the fastest speed whose clocks cover the PIO mode at the bus clock; Linux's own list (speeds 0, 3, 7, 10, 11) is about one PIO mode slower at each. Level 5 is speed 11 with the vendor driver's `DCh` field.
+⁹ UMC UM8672: from Linux's umc8672 table, read as active = high nibble + 3 and recovery = low nibble + 4 clocks, which the measured writes fit at 25 and 33.3 MHz; reads take about 2 clocks more. Levels 1–4 take the fastest speed whose clocks cover the PIO mode at the bus clock; Linux's own list (speeds 0, 3, 7, 10, 11) is about one PIO mode slower at each. Level 5 is speed 11 with the vendor driver's `DCh` field.
 
 ¹⁰ Appian ADI/2: active 1 measured the same as active 2, so level 5 (1 + 1) is 3 clocks.
 
 ¹¹ Lion3+: the chip adds a clock to every cycle, so levels 1–4 come out a clock slower than the PIO mode asked for.
+
+¹² QDI QD6500: recoveries of 1–4 clocks all measured the same, 4 clocks on writes and 6 on reads, so a shorter setting gains nothing. Timed with the strap for 33 MHz or slower only.
 
 ## Chips
 
@@ -354,7 +425,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | `04h` | 5 | Secondary channel on: clear, `170h` doesn't answer. The vendor driver clears it at start-up and sets it with `/2:ON`. On a card with a drive on its second connector, the board stopped at POST when the BIOS set it |
 
 - **How VLBPIO sets it:**
-  - `/2` sets the secondary's `02h` and `03h` the same way. If `04h` bit 5 is clear and nothing else answers at `170h` (`177h` reads `FFh`), it sets the bit first, keeping the other bits; untried on a real card. The VLB Edition BIOS leaves the bit alone: with it set at POST and a drive on the card's second connector, the board stopped before the boot screen.
+  - `/P:2` sets the secondary's `02h` and `03h` the same way. If `04h` bit 5 is clear and nothing else answers at `170h` (`177h` reads `FFh`), it sets the bit first, keeping the other bits; untried on a real card. The VLB Edition BIOS leaves the bit alone: with it set at POST and a drive on the card's second connector, the board stopped before the boot screen.
   - Levels 0–2 use the default table, level 3 the PIO 3 table, level 4 the PIO 4 table.
   - Level 5 uses the next slower bus's PIO 4 values: one count tighter than the driver uses for this bus.
   - Register `00h` gets the table's first byte with bit 5 set. Bit 7 (IORDY) is also set for the PIO 3/4 tables when every drive on the channel has IORDY.
@@ -558,7 +629,8 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Readback:** the chip can't be read. IDETEST shows the byte VLBPIO left, the VLB Edition's, or the default the probe wrote.
 - **How VLBPIO sets it:**
   - Active 3–15 and recovery 2–16 clocks. The chip takes active 2, but that failed on every card tried.
-  - Config `3Ch` (prefetch and FIFO on, as the driver writes it at start-up); `/PF:OFF` clears bit 5, `/PW:OFF` clears bit 2.
+  - Config `1Ch`: FIFO on, prefetch off. `/PF:ON` sets bit 5 (`3Ch`, both on, as the vendor's driver writes it), `/PW:OFF` clears bit 2.
+- **Prefetch makes reads slower** on this chip, at every setting timed (25 and 33.3 MHz, a CompactFlash card): at 3 + 2 clocks a 32-bit read takes 10 clocks with it off and 19 with it on, and 16 sectors in one command read at 9,395 KB/s against 5,689. Writes are the same. The Read figure in the table at the top was measured with prefetch on, so it is low.
 
 ### Lion 3+
 
@@ -582,7 +654,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | 6 | 7 | The second IDE port (170h) on. The vendor's main driver writes `60h`, leaving it off; its second-port driver sets the bit and nothing else, and then runs the drives at 170h without writing any timing. Off (`00h`) at power-on: a drive on the second connector doesn't answer until it is set |
 
 - `00h` in registers 0 and 1 is the slowest.
-- **How VLBPIO sets it:** active 1–16 and recovery 1–16 clocks, the same byte to registers 0 and 1. No prefetch or posted-write bit. With `/2`: registers 2 and 3, after setting register 6 bit 7 if the second port is off and nothing else answers at 170h.
+- **How VLBPIO sets it:** active 1–16 and recovery 1–16 clocks, the same byte to registers 0 and 1. No prefetch or posted-write bit. With `/P:2`: registers 2 and 3, after setting register 6 bit 7 if the second port is off and nothing else answers at 170h.
 
 ### Mach Speed GTK6189
 
@@ -767,12 +839,12 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | Set | 21 | 20 | 17 | 16 | 13 | 12 | 9 | 8 |
 | Clear | 31 | 28 | 26 | 25 | 20 | 19 | 15 | 12 |
 
-- **Measured** with a CompactFlash card at 25 and 33.3 MHz: maximum speed is the only bit that beats speed 7, a dword in 12 clocks against 16. Fast mode, IORDY mode and `1F3h` bit 7 change nothing on this chip.
+- **Measured** with a CompactFlash card at 25 and 33.3 MHz: maximum speed is the only bit that beats speed 7, a dword in 12 clocks against 16, reads and writes alike. Fast mode, IORDY mode and `1F3h` bit 7 change nothing on this chip.
 - The jumpers give speeds 2, 4 and 6.
 - **How VLBPIO sets it:** the same speed for both drives.
   - Level 0: speed 0. Levels 1 and 2: the fastest speed whose clocks in the table above cover the PIO cycle (at 33 MHz, speed 4 and 7). Levels 3–5: speed 7. The cycle of each level at each bus speed is in [Timing by bus speed](#timing-by-bus-speed).
   - `1F3h` bit 6 set on a bus of 34 MHz or slower.
-  - `1F2h` bit 0 set, as Linux does; bit 6 (maximum speed) set at level 2 and up.
+  - `1F2h` bit 0 set, as Linux does; bit 6 (maximum speed) set at level 3 and up. At level 2 it would be too fast for a PIO 2 drive: 180 ns at 33.3 MHz, where speed 7 alone gives PIO 2's 240.
   - Levels 3–5 also set fast mode (`1F4h` bit 6, 7) for each drive that lists PIO 3 or 4.
   - No prefetch setting: `/PF` changes nothing.
 
@@ -792,7 +864,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Timing registers:** `1F2h`–`1F4h` as the PDC-20230c, plus:
   - Four multiword DMA timing registers through `1F8h`/`1F9h`, answering only while `1F4h` bit 3 is set. PIO doesn't use them.
   - Register 7 = transfer status.
-  - **IORDY mode** (`1F4h` bits 4, 5) is the fastest PIO setting: the chip then ignores the `1F3h` speed, fast mode and maximum speed. A dword takes 12 clocks (reads 7 + 5, writes 6 + 6) against 14 with fast mode: 399 ns against 458 at 33.3 MHz, measured with a CompactFlash card at 25 and 33.3 MHz. The drive must support IORDY. Those runs wrote only the drive's sector buffer. With IORDY mode set by VLBPIO, DOS writes to the disk hung the PC.
+  - **IORDY mode** (`1F4h` bits 4, 5) is the fastest PIO setting: the chip then ignores the `1F3h` speed, fast mode and maximum speed. A dword takes 12 clocks against 14 with fast mode, 360 ns against 420 at 33.3 MHz, measured with a CompactFlash card at 25 and 33.3 MHz. The drive must support IORDY. Those runs wrote only the drive's sector buffer. With IORDY mode set by VLBPIO, DOS writes to the disk hung the PC.
   - `1F3h` bit 7 makes no difference to the cycle.
 - **How VLBPIO sets it:** as the PDC-20230c, except that `1F2h` bit 6 (maximum speed) is set only at level 5, and that levels 3–5 set IORDY mode (`1F4h` bit 4, 5) in place of fast mode for each drive that lists IORDY and PIO 3 or 4 only when asked to (`/IORDY:ON`), since disk writes hung with it. IORDY mode overrides the speed, so every other setting clears it.
 - **Multiword DMA:** the DMA runs between the drive and the chip only; the data still crosses the VL bus by PIO from `1F0h`, one sector at a time. This is how PROMISE.SYS 3.3 does it, and IDETEST's `/DMA:ON` does the same (primary channel only):
@@ -900,7 +972,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **How VLBPIO sets it:**
   - Byte 1: `70h` + n, the secondary at 7 and the primary at 7, 4, 3, 2, 1, 0 for levels 0–5: an even spread, not a calculation.
   - Byte 3: what `1F2h` reads, with bit 1 set when a drive lists PIO 3; bit 5 with `/PF:ON` (cleared with `/PF:OFF`), bit 4 with `/PW:ON` (cleared with `/PW:OFF`). Without them the bits stay as the chip reads.
-  - With `/2`: the secondary's wait states in the high nibble, the primary's kept as last written, then `F5h` instead of `B5h` and no byte 3, as Tyan's second-channel driver writes them (the 83C601's own driver writes the same pair). The same `F5h` sequence goes out once before the drives at `170h` are looked for. A later primary setting writes `B5h` again, as the SiS driver does after the Tyan one.
+  - With `/P:2`: the secondary's wait states in the high nibble, the primary's kept as last written, then `F5h` instead of `B5h` and no byte 3, as Tyan's second-channel driver writes them (the 83C601's own driver writes the same pair). The same `F5h` sequence goes out once before the drives at `170h` are looked for. A later primary setting writes `B5h` again, as the SiS driver does after the Tyan one.
 
 ### SIS 85C407
 
@@ -1177,7 +1249,7 @@ JPR, the recovery time (REC = JPR + 4 clocks):
   - Active 2–17 and recovery 2–15 clocks: the byte to `88h` and `8Ah`, and `0Dh` to `89h` and `8Bh` (register timing, IORDY on, DMA off, prefetch and posted writes off).
   - `/PF:ON` or `/PW:ON` writes `05h` instead (bit 3 clear: both on); one bit covers both, and `/PF` wins if they disagree.
   - Then `81h` OR= `8Ch`: software timing.
-  - **Secondary channel (`/2`):** the same init, then the byte and the control value to `8Ch`/`8Dh` and `8Eh`/`8Fh` (SD0, SD1) instead of `88h`-`8Bh`. Only when `81h` bit 1 is set, probably the secondary-on bit (set at power-on on Douglar's card, never changed by the vendor's tools). The control value has IORDY off (`0Fh`, or `07h` with prefetch on) unless `/IORDY:ON` is given, since IORDY on there hung the PC on Douglar's card. `/IORDY:OFF` turns it off on the primary too. `/2` itself not yet run on the card.
+  - **Secondary channel (`/P:2`):** the same init, then the byte and the control value to `8Ch`/`8Dh` and `8Eh`/`8Fh` (SD0, SD1) instead of `88h`-`8Bh`. Only when `81h` bit 1 is set, probably the secondary-on bit (set at power-on on Douglar's card, never changed by the vendor's tools). The control value has IORDY off (`0Fh`, or `07h` with prefetch on) unless `/IORDY:ON` is given, since IORDY on there hung the PC on Douglar's card. `/IORDY:OFF` turns it off on the primary too. `/P:2` itself not yet run on the card.
   - Writing `88h`/`8Ah` alone changes nothing on Douglar's W83759AF.
   - `8Ch`-`8Fh` read `00h` on Douglar's W83759AF when nothing has written them: the secondary drives on the straps, with prefetch and posted writes on and IORDY on.
   - **The second connector on Douglar's card:** with the secondary's IORDY on (`8Dh`/`8Fh` bit 1 clear, as at power-on), reads from a CF card there (a Transcend TS4GCF, a Swissbit) hung the PC hard, Ctrl-Alt-Del included; with `0Fh` (register timing, IORDY, prefetch and posted writes off) they ran. 32-bit transfers there then lost data bit 4 of each dword's upper word in a raw write and read test, while 16-bit transfers passed and a 32-bit IDENTIFY matched the 16-bit one. Only this one card has been seen; it may be the card alone. The VLB Edition BIOS keeps that channel at `0Fh` (17 + 15 clocks) and 16-bit.
