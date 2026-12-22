@@ -61,7 +61,9 @@ enough to take 10 seconds or more.
 
 THE LOG
 
-One line a run, comma-separated, with no heading. The fields:
+One line a run, comma-separated. A new or empty file gets a header row with
+the field names first. A log that already has lines is only added to. The
+fields:
 
    1  date                  the PC's clock
    2  time

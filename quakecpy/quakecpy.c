@@ -10,7 +10,8 @@
  *      exists. Asks first unless it is empty, is C:\TEMP or /Y is given.
  *   2. Copies the source with all its subdirectories into it.
  *   3. Reports how long step 2 took, and the files, bytes and KB/s.
- *   4. With /LOG, appends one CSV line, with no header:
+ *   4. With /LOG, appends one CSV line, after a header row if the file is
+ *      new or empty:
  *      date,time,source,dest,files,dirs,bytes,seconds,kb_per_s,cpu,bus_mhz,
  *      l1_kb,mem_read_kbs,mem_write_kbs,int13_vector,int13_handler,int13_rom,
  *      controller,active_clk,recovery_clk,pio_level,level_from,prefetch,
@@ -242,7 +243,7 @@ static void usage(void)
 		   "source     default %s\n"
 		   "dest       default %s. Everything in it is deleted first\n"
 		   "note       free text for the log\n"
-		   "/LOG:file  append one CSV line to file:\n"
+		   "/LOG:file  append one CSV line to file, after a header row if it's empty:\n"
 		   "           date,time,source,dest,files,dirs,bytes,seconds,kb_per_s,cpu,\n"
 		   "           bus_mhz,l1_kb,mem_read_kbs,mem_write_kbs,int13_vector,\n"
 		   "           int13_handler,int13_rom,controller,active_clk,recovery_clk,\n"
@@ -586,6 +587,12 @@ int main(int argc, char **argv)
 			printf("QUAKECPY: can't write the log %s\n", logp);
 			return 1;
 		}
+		fseek(lf, 0L, SEEK_END);
+		if (ftell(lf) == 0L)				/* new or empty: the header row */
+			fputs("date,time,source,dest,files,dirs,bytes,seconds,kb_per_s,cpu,"
+				  "bus_mhz,l1_kb,mem_read_kbs,mem_write_kbs,int13_vector,"
+				  "int13_handler,int13_rom,controller,active_clk,recovery_clk,"
+				  "pio_level,level_from,prefetch,posted_writes,note\n", lf);
 		_dos_getdate(&dd);
 		_dos_gettime(&tt);
 		fprintf(lf, "%04u-%02u-%02u,%02u:%02u:%02u,", dd.year, dd.month, dd.day,

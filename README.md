@@ -8,7 +8,7 @@ DOS tools for VL-bus IDE controllers.
 | [VLBPIO](vlbpio/) | Sets the PIO speed of a VL-bus IDE controller and its drives, with one command and the same six levels on every chip | [README](vlbpio/README.md), [VLBPIO.TXT](vlbpio/VLBPIO.TXT) |
 | [IDETEST](idetest/) | Reports the system, the controller and the drives, then tests the disk on the IDE ports, without INT 13h. Writes a log and a CSV row | [README](idetest/README.md), [IDETEST.TXT](idetest/IDETEST.TXT) |
 | [HARDTIME](hardtime/) | Times the data port at every setting a chip takes (16/32-bit, read/write, prefetch off/on) into a CSV | [README](hardtime/README.md), [HARDTIME.TXT](hardtime/HARDTIME.TXT) |
-| [QUAKECPY](quakecpy/) | Times the copy of a folder through DOS and the BIOS, as a real-world disk benchmark, and logs a CSV line with the PC, the INT 13h handler, the card and its settings | [QUAKECPY.TXT](quakecpy/QUAKECPY.TXT) |
+| [QUAKECPY](quakecpy/) | Times the copy of a folder through DOS and the BIOS, as a real-world disk benchmark, and logs a CSV line, with a header row in a new log: the PC, the INT 13h handler, the card and its settings | [QUAKECPY.TXT](quakecpy/QUAKECPY.TXT) |
 
 [`deploy/`](deploy/) has the programs ready to copy to the DOS PC: the four EXEs and their manuals.
 
