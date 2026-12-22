@@ -90,7 +90,8 @@ What the chips take:
 |---|---|
 | VIA VT83C461, VT82C496G; Dataworld ADD2; Appian ADI/2; Lion3+ | 1–16 / 1–16 |
 | QDI QD6580 | 2–17 / 2–15 |
-| QDI QD6500 | 2–9 / 1–15 with the strap for 33 MHz or slower, 1–8 / 3–18 without it |
+| QDI QD6500, strapped for 33 MHz or slower | 2–9 / 1–15 (24 in all at most; measured) |
+| QDI QD6500, strapped for over 33 MHz | 1–8 / 3–18 (26 in all at most; not measured) |
 | Winbond W83759A | 2–17 / 2–15 |
 | Holtek HT-6560B | 2–15 / 2–16 |
 | Holtek HT-6560A | 2–15 / 4–17 |
@@ -899,13 +900,15 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | Config (`31h`/`B1h`) | 7–4 | ID: `Ch` |
 | | 0 | IDE at `1F0h` (else `170h`) |
 | | 1 | Base `B0h` (else `30h`) |
-| | 2 | Bus clock table, see below |
+| | 2 | Bus clock strap (ID3): set = 33 MHz or slower, clear = over 33 MHz. Picks the formulas below |
 | | 3 | Disabled |
 | Timing (`30h`/`B0h`) | 7–4 | Recovery: 15 − bits with config bit 2 set, else 18 − bits |
 | | 3 | Set by the drivers |
 | | 2–0 | Active: 9 − bits with config bit 2 set, else 8 − bits |
 
-- **How VLBPIO sets it:** active 2–17 and recovery 2–15 clocks, worked into one byte by the formula config bit 2 picks, with bit 3 set. No prefetch setting: `/PF` changes nothing. Set only when strapped to the primary channel (`1F0h`).
+- **How VLBPIO sets it:** active 2–9 and recovery 1–15 clocks with config bit 2 set, active 1–8 and recovery 3–18 with it clear, worked into one byte by that formula, with bit 3 set. No prefetch setting: `/PF` changes nothing. Set only when strapped to the primary channel (`1F0h`).
+- **The two ranges:** the pairing looks crossed (the faster strap has the longer recovery but the shorter active), but the vendor's driver uses the same limits, and takes the slowest setting as 24 clocks with bit 2 set and 26 with it clear. On a card with bit 2 set, 72 settings timed at 33 MHz fit 2–9 / 0–15 to 0.1 clocks. No card with bit 2 clear has been timed.
+
 ### QDI Vision 6580
 
 - **Earliest observed Fab date:** Late 94
