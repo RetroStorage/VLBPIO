@@ -11,7 +11,7 @@ DOS tools for VL-bus IDE controllers.
 
 `common/` holds the code the three share: the chip probes and timing readouts (`detect.c`), the system, BIOS and drive reports, and the screen and log output.
 
-[docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock. The same list is in `CHIP-LIST.wiki` (MediaWiki) and `CHIP-LIST.xlsx`.
+[docs/CHIP-LIST.md](docs/CHIP-LIST.md) describes every chip: how it is detected, its timing registers, how VLBPIO sets it, and its timing at each bus clock.
 
 ## Chips
 
