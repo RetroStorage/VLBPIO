@@ -71,7 +71,7 @@ What VLBPIO's levels 0–5 set on each software-programmable chip, on a VL bus o
 - **Reads with prefetch off** often run about 2 clocks longer than the cycle given at short recoveries (VIA, QD6580, HT-6560A, Winbond, OPTi, ADI/2, UMC; the Lion3+ too).
 - **`~`** marks an estimate, and **`!`** a cycle under PIO 4's 120 ns: high risk.
 - **How the levels are worked out:** level 0 is the most clocks the chip takes, level 5 the fewest. Levels 1–4 are PIO 1–4: the ATA active time rounded up to whole clocks, and recovery the rest of the ATA cycle, both then held inside the chip's range. A cycle also counts as reaching a PIO mode when it is the mode's cycle rounded up to whole clocks (390 ns for PIO 1 at 33 MHz).
-- **What has been timed:** nearly every chip at 33.3 MHz, most at 25 MHz too, and the VIA VT83C461 at 40 MHz. Bus speed changed nothing in clocks on any of them, so the other speeds are worked out from the clocks. Nothing has been timed at 50 MHz.
+- **What has been timed:** nearly every chip at 33.3 MHz, most at 25 MHz too, and the VIA VT83C461 at 40 MHz. A setting's cycle counted the same clocks at each speed on all of them, so the other speeds are worked out from the clocks. Nothing has been timed at 50 MHz.
 - **Cycle, not throughput:** a 16-bit transfer moves 2 bytes per cycle, so 240 ns is at most 8.1 MB/s and 120 ns 16.3 MB/s; no chip got near that at its fastest cycles. A 32-bit transfer is two cycles on the IDE side.
 
 What the PIO modes need, in whole clocks:
@@ -199,16 +199,17 @@ What the chips take:
 
 Bus clocks per 32-bit read of the data port at each VLBPIO level, everything the CPU and the chip add included: measured on real cards at a 33.3 MHz bus with an Am5x86-133 and CompactFlash cards. Fewer is faster. This is the table to compare chips by.
 
-- **Prefetch:** as VLBPIO leaves it without `/PF`; the second row of a chip has it the other way.
+- **Prefetch:** on or off for the whole row; – means the chip has no such setting. Without `/PF`, VLBPIO leaves a chip as in its first row, except the VIA: off at levels 0–4, on at 5.
 - **Most, KB/s:** what level 5 comes to at 33.3 MHz if nothing else took time. Disk reads reach about 90% of it.
 - **Extra:** extra/gap in bus clocks, for the formula under the table.
 - **`~`** is worked out, not measured.
-- **At 25 MHz** the clocks are the same on every chip timed there. A slower CPU adds a clock or so to the fastest settings.
+- **At 25 MHz** the settings count the same clocks, but some chips add less: a 32-bit read is about 2 clocks shorter on the UM8672 and Lion3+, and wherever the gap counts on the HT-6560A, QD6580 and OPTi with prefetch off and the HT-6560B with it on. The VIA, CMD 640 and Promise chips take the same clocks at both. Not timed at 25 MHz: QD6500, SiS VL-IDE, ADI/2, 2015PL and W83759A.
+- **A slower CPU** adds a clock or so to the fastest settings.
 
 | Chip | Prefetch | Extra | Level 0 | 1 | 2 | 3 | 4 | 5 | Most, KB/s |
 |---|---|---|---|---|---|---|---|---|---|
-| VIA VT83C461 | off, on at 5 | 0/9 ᵉ | 64 | 27 | 21 | 18 | 16 | 9 | 14,500 |
-| VIA VT83C461 | on, off at 5 | 0/3 | 64 | 26 | 16 | 12 | 10 | 14 | 9,300 |
+| VIA VT83C461 | on | 0/3 ᵉ | 64 | 26 | 16 | 12 | 10 | 9 | 14,500 |
+| VIA VT83C461 | off | 0/9 ᵉ | 64 | 27 | 21 | 18 | 16 | 14 | 9,300 |
 | OPTi 82C611A ᵃ | on | 0/0 | ~74 | ~26 | ~16 | ~14 | ~12 | ~10 | 13,000 |
 | Holtek HT-6560B | off | 0/5 ᶠ | 62 | 26 | 17 | 14 | 10 | 10 | 13,000 |
 | Holtek HT-6560B | on | 0/11 | 62 | 29 | 23 | 20 | 19 | 19 | 6,900 |

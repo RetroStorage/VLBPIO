@@ -432,10 +432,16 @@ What it shows:
 
 - On every chip fitted, each active or recovery clock costs exactly one bus
   clock: the settings are bus clocks, as the drivers' tables assume.
-- **Bus speed changes nothing in clocks.** The VIA at 25 and 33.3 MHz (both
-  ×4) gives the same times in clocks to 0.1, and so does 33.3 against
-  40 MHz (both ×3); so do the CMD 640, HT-6560A, HT-6560B, Lion3+ and ADD2
-  at 25 against 33.3 MHz. The chips have no fixed-ns delays of their own.
+- **Bus speed changes nothing in a setting's own clocks**, 16-bit reads and
+  nearly all writes. The VIA at 25 and 33.3 MHz (both ×4) gives the same times
+  in clocks to 0.1, and so does 33.3 against 40 MHz (both ×3); so do the
+  CMD 640, ADD2 and Promise chips at 25 against 33.3 MHz.
+- **32-bit reads are 2 clocks shorter at 25 MHz on six chips**, in what the chip
+  adds, not in the setting: the Lion3+ (extra 9 at 33.3 MHz, 7 at 25) and the
+  UM8672F at every setting; the HT-6560A with prefetch off (gap 10, 8), the
+  HT-6560B with it on (11, 9), the QD6580 with it off (9, 7) and the OPTi with it
+  off only where the gap counts. So part of the gap is a time, not a count; what
+  causes it isn't known. The UM8672F's 16-bit writes are a clock shorter too.
 - **The CPU multiplier moves the CPU-bound cells only.** Where the time
   stops falling as recovery drops (the listed values), the limit is the
   CPU's gap between one IN and the next. At ×3 it is one bus clock longer
