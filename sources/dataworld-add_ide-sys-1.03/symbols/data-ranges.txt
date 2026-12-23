@@ -1,0 +1,12 @@
+# Data ranges in the DECRYPTED image ADD_IDE.dec.SYS (see notes/protection.md).
+# Format: start end(exclusive) description   (hex, file offsets)
+0000 0016 device header + "0100" version text
+0021 0025 old INT 13h vector (far ptr)
+0047 0060 padding, request header ptr (48h), variables
+006C 00A0 card base port (6Ch), crypt key word (72h), flags, per-drive blocks at 80h/90h
+0166 0192 INT 13h function jump table, AH=00h..15h
+019A 01A2 saved IO.SYS words from 0070:00B4, misc
+0DAB 0DF2 init messages
+124C 1254 saved INT 9 vector, resident crypt range (1250h/1252h)
+131D 1523 zero padding + banner/warning/status messages
+1552 1610 messages, protection constants (156Fh-157Ah), padding to EOF

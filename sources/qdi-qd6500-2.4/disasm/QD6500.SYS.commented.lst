@@ -1,0 +1,3937 @@
+; QD6500.SYS (QDI "QD6500 Disk Accelerator Device Driver Ver 2.4"), commented.
+; Chip: QDI Vision QD6500 VL-bus IDE.
+; Made from QD6500.SYS.raw.lst (tools/disasm.sh) by adding comments only; the
+; instructions are unchanged. Offsets are load-image offsets (CS:offset).
+; Lines inside data areas (the variables at 0012h-0452h, the drive table at
+; 2142h-274Fh) are bytes, not code; the disassembler shows them as instructions.
+; The data-range detection is off in places: 0012h-0452h (variables, mostly
+; zero) and the drive table are shown as code, and the "text" run 1CCEh-2143h
+; is mostly a zero buffer followed by 4-byte model keys.
+;
+; Chip registers (no index/data pair): config register at 31h or B1h (read only,
+; upper nibble C0h = QD6500, bit 0 IDE at 1F0h, bit 1 chip at B0h, bit 2 VL-bus
+; clock 33 MHz or less, bit 3 disabled); one timing register at 30h or B0h for
+; both drives (bits 2-0 active, bit 3 reads 1, bits 7-4 recovery). The driver
+; finds the chip by the config ID and an echo of 19h at the timing register
+; (1AACh), measures the VL-bus clock by timing 400 data-port reads (1B3Ch), and
+; writes the timing register once, at INIT (107Ch). The INT 13h code (04A8h)
+; never touches the chip.
+
+;; ===== Device driver header (0000h) =====
+;; next FFFF:FFFF, attribute A000h (character device), strategy 0453h,
+;; interrupt 045Eh, name "QDIIDE20".
+00000000  skipping 0x12 bytes
+;; ===== Variables (0012h-0452h) =====
+;; All zero in the file except where noted. The disassembler shows them as
+;; "add [bx+si],al".
+;; 0012h dword: request header pointer (strategy)
+;; 0016h dword: the INT 13h vector before this driver (chained to)
+;; 001Ah-0219h: IDENTIFY DEVICE data of drive 0 (512 bytes). Also read as
+;;   0078h = word 47 low byte: the block size used for READ/WRITE MULTIPLE
+;;   (0 = single sector), 001Ch = word 1 (cylinders).
+;; 021Ah-0419h: IDENTIFY DEVICE data of drive 1, 0278h = its block size.
+;; 041Ah/041Ch word: drive 0/1 block size x 128 (dwords per block)
+;; 041Eh word: dwords per block for the current call, 0420h byte: its block size
+;; 0421h byte flags: bit 0 drive 0 block mode on, bit 1 drive 1 block mode on,
+;;   bit 2 set at INIT, bit 4 drive 0 present, bit 5 drive 1 present,
+;;   bit 7 a model was not in the drive table
+;; 0422h sectors left (the caller's AL), 0423h CH, 0424h CL, 0425h DH, 0426h DL
+;; 0427h byte: drive/head register value (A0h/B0h + head)
+;; 0428h byte: high byte of IDENTIFY word 1 of the unit (used at 0C45h)
+;; 0429h byte: BIOS status for AH, 042Bh: last ATA status, 042Ch: last ATA error
+;; 042Dh byte: option byte, 00h in the file. Not written by the code: the
+;;   installer is the likely source (a guess). Low nibble: 1 = skip the capacity
+;;   check, 2 = no block mode, 3 = no INT 13h hook and no block mode,
+;;   4 = 32-bit transfers (rep insd/outsd). High nibble 1-4 = speed class
+;;   slow / medium1 / medium2 / fast for both drives (the S, N1, N2, F install
+;;   options in qd6500.txt, by order, a guess).
+;; 042Eh word: capacity in MB (1A23h)
+;; 0430h byte: config register value (31h/B1h)
+;; 0431h word: chip base, 30h or B0h (30h in the file)
+;; 0433h word: IDE base, 1F0h (1F0h in the file)
+;; 0435h byte: saved flags high byte, 0436h: timer IRQ pending bit
+;; 0437h word: PIT ticks for 400 data-port reads, 0439h: PIT read overhead
+;; 043Bh word: VL-bus clock period in ns (20, 25, 30 or 40)
+;; 043Dh byte: timing register value at load (08h in the file)
+;; 043Eh dword: DOS's saved INT 13h vector at 0070:00B4 at INIT
+;; 0442h byte: bit 0 = no drive 1
+;; 0443h/0444h byte: 1 = drive 0/1 uses LBA (FDPT signature A0h and IDENTIFY LBA)
+;; 0445h word, 0447h, 0448h: INT 41h FDPT cylinders, heads, sectors per track
+;; 0449h word, 044Bh, 044Ch: INT 46h FDPT cylinders, heads, sectors per track
+;; 044Dh dword: LBA, 0451h/0452h: heads and sectors per track in use
+00000012  add [bx+si],al
+00000014  add [bx+si],al
+00000016  add [bx+si],al
+00000018  add [bx+si],al
+0000001A  add [bx+si],al
+0000001C  add [bx+si],al
+0000001E  add [bx+si],al
+00000020  add [bx+si],al
+00000022  add [bx+si],al
+00000024  add [bx+si],al
+00000026  add [bx+si],al
+00000028  add [bx+si],al
+0000002A  add [bx+si],al
+0000002C  add [bx+si],al
+0000002E  add [bx+si],al
+00000030  add [bx+si],al
+00000032  add [bx+si],al
+00000034  add [bx+si],al
+00000036  add [bx+si],al
+00000038  add [bx+si],al
+0000003A  add [bx+si],al
+0000003C  add [bx+si],al
+0000003E  add [bx+si],al
+00000040  add [bx+si],al
+00000042  add [bx+si],al
+00000044  add [bx+si],al
+00000046  add [bx+si],al
+00000048  add [bx+si],al
+0000004A  add [bx+si],al
+0000004C  add [bx+si],al
+0000004E  add [bx+si],al
+00000050  add [bx+si],al
+00000052  add [bx+si],al
+00000054  add [bx+si],al
+00000056  add [bx+si],al
+00000058  add [bx+si],al
+0000005A  add [bx+si],al
+0000005C  add [bx+si],al
+0000005E  add [bx+si],al
+00000060  add [bx+si],al
+00000062  add [bx+si],al
+00000064  add [bx+si],al
+00000066  add [bx+si],al
+00000068  add [bx+si],al
+0000006A  add [bx+si],al
+0000006C  add [bx+si],al
+0000006E  add [bx+si],al
+00000070  add [bx+si],al
+00000072  add [bx+si],al
+00000074  add [bx+si],al
+00000076  add [bx+si],al
+00000078  add [bx+si],al
+0000007A  add [bx+si],al
+0000007C  add [bx+si],al
+0000007E  add [bx+si],al
+00000080  add [bx+si],al
+00000082  add [bx+si],al
+00000084  add [bx+si],al
+00000086  add [bx+si],al
+00000088  add [bx+si],al
+0000008A  add [bx+si],al
+0000008C  add [bx+si],al
+0000008E  add [bx+si],al
+00000090  add [bx+si],al
+00000092  add [bx+si],al
+00000094  add [bx+si],al
+00000096  add [bx+si],al
+00000098  add [bx+si],al
+0000009A  add [bx+si],al
+0000009C  add [bx+si],al
+0000009E  add [bx+si],al
+000000A0  add [bx+si],al
+000000A2  add [bx+si],al
+000000A4  add [bx+si],al
+000000A6  add [bx+si],al
+000000A8  add [bx+si],al
+000000AA  add [bx+si],al
+000000AC  add [bx+si],al
+000000AE  add [bx+si],al
+000000B0  add [bx+si],al
+000000B2  add [bx+si],al
+000000B4  add [bx+si],al
+000000B6  add [bx+si],al
+000000B8  add [bx+si],al
+000000BA  add [bx+si],al
+000000BC  add [bx+si],al
+000000BE  add [bx+si],al
+000000C0  add [bx+si],al
+000000C2  add [bx+si],al
+000000C4  add [bx+si],al
+000000C6  add [bx+si],al
+000000C8  add [bx+si],al
+000000CA  add [bx+si],al
+000000CC  add [bx+si],al
+000000CE  add [bx+si],al
+000000D0  add [bx+si],al
+000000D2  add [bx+si],al
+000000D4  add [bx+si],al
+000000D6  add [bx+si],al
+000000D8  add [bx+si],al
+000000DA  add [bx+si],al
+000000DC  add [bx+si],al
+000000DE  add [bx+si],al
+000000E0  add [bx+si],al
+000000E2  add [bx+si],al
+000000E4  add [bx+si],al
+000000E6  add [bx+si],al
+000000E8  add [bx+si],al
+000000EA  add [bx+si],al
+000000EC  add [bx+si],al
+000000EE  add [bx+si],al
+000000F0  add [bx+si],al
+000000F2  add [bx+si],al
+000000F4  add [bx+si],al
+000000F6  add [bx+si],al
+000000F8  add [bx+si],al
+000000FA  add [bx+si],al
+000000FC  add [bx+si],al
+000000FE  add [bx+si],al
+00000100  add [bx+si],al
+00000102  add [bx+si],al
+00000104  add [bx+si],al
+00000106  add [bx+si],al
+00000108  add [bx+si],al
+0000010A  add [bx+si],al
+0000010C  add [bx+si],al
+0000010E  add [bx+si],al
+00000110  add [bx+si],al
+00000112  add [bx+si],al
+00000114  add [bx+si],al
+00000116  add [bx+si],al
+00000118  add [bx+si],al
+0000011A  add [bx+si],al
+0000011C  add [bx+si],al
+0000011E  add [bx+si],al
+00000120  add [bx+si],al
+00000122  add [bx+si],al
+00000124  add [bx+si],al
+00000126  add [bx+si],al
+00000128  add [bx+si],al
+0000012A  add [bx+si],al
+0000012C  add [bx+si],al
+0000012E  add [bx+si],al
+00000130  add [bx+si],al
+00000132  add [bx+si],al
+00000134  add [bx+si],al
+00000136  add [bx+si],al
+00000138  add [bx+si],al
+0000013A  add [bx+si],al
+0000013C  add [bx+si],al
+0000013E  add [bx+si],al
+00000140  add [bx+si],al
+00000142  add [bx+si],al
+00000144  add [bx+si],al
+00000146  add [bx+si],al
+00000148  add [bx+si],al
+0000014A  add [bx+si],al
+0000014C  add [bx+si],al
+0000014E  add [bx+si],al
+00000150  add [bx+si],al
+00000152  add [bx+si],al
+00000154  add [bx+si],al
+00000156  add [bx+si],al
+00000158  add [bx+si],al
+0000015A  add [bx+si],al
+0000015C  add [bx+si],al
+0000015E  add [bx+si],al
+00000160  add [bx+si],al
+00000162  add [bx+si],al
+00000164  add [bx+si],al
+00000166  add [bx+si],al
+00000168  add [bx+si],al
+0000016A  add [bx+si],al
+0000016C  add [bx+si],al
+0000016E  add [bx+si],al
+00000170  add [bx+si],al
+00000172  add [bx+si],al
+00000174  add [bx+si],al
+00000176  add [bx+si],al
+00000178  add [bx+si],al
+0000017A  add [bx+si],al
+0000017C  add [bx+si],al
+0000017E  add [bx+si],al
+00000180  add [bx+si],al
+00000182  add [bx+si],al
+00000184  add [bx+si],al
+00000186  add [bx+si],al
+00000188  add [bx+si],al
+0000018A  add [bx+si],al
+0000018C  add [bx+si],al
+0000018E  add [bx+si],al
+00000190  add [bx+si],al
+00000192  add [bx+si],al
+00000194  add [bx+si],al
+00000196  add [bx+si],al
+00000198  add [bx+si],al
+0000019A  add [bx+si],al
+0000019C  add [bx+si],al
+0000019E  add [bx+si],al
+000001A0  add [bx+si],al
+000001A2  add [bx+si],al
+000001A4  add [bx+si],al
+000001A6  add [bx+si],al
+000001A8  add [bx+si],al
+000001AA  add [bx+si],al
+000001AC  add [bx+si],al
+000001AE  add [bx+si],al
+000001B0  add [bx+si],al
+000001B2  add [bx+si],al
+000001B4  add [bx+si],al
+000001B6  add [bx+si],al
+000001B8  add [bx+si],al
+000001BA  add [bx+si],al
+000001BC  add [bx+si],al
+000001BE  add [bx+si],al
+000001C0  add [bx+si],al
+000001C2  add [bx+si],al
+000001C4  add [bx+si],al
+000001C6  add [bx+si],al
+000001C8  add [bx+si],al
+000001CA  add [bx+si],al
+000001CC  add [bx+si],al
+000001CE  add [bx+si],al
+000001D0  add [bx+si],al
+000001D2  add [bx+si],al
+000001D4  add [bx+si],al
+000001D6  add [bx+si],al
+000001D8  add [bx+si],al
+000001DA  add [bx+si],al
+000001DC  add [bx+si],al
+000001DE  add [bx+si],al
+000001E0  add [bx+si],al
+000001E2  add [bx+si],al
+000001E4  add [bx+si],al
+000001E6  add [bx+si],al
+000001E8  add [bx+si],al
+000001EA  add [bx+si],al
+000001EC  add [bx+si],al
+000001EE  add [bx+si],al
+000001F0  add [bx+si],al
+000001F2  add [bx+si],al
+000001F4  add [bx+si],al
+000001F6  add [bx+si],al
+000001F8  add [bx+si],al
+000001FA  add [bx+si],al
+000001FC  add [bx+si],al
+000001FE  add [bx+si],al
+00000200  add [bx+si],al
+00000202  add [bx+si],al
+00000204  add [bx+si],al
+00000206  add [bx+si],al
+00000208  add [bx+si],al
+0000020A  add [bx+si],al
+0000020C  add [bx+si],al
+0000020E  add [bx+si],al
+00000210  add [bx+si],al
+00000212  add [bx+si],al
+00000214  add [bx+si],al
+00000216  add [bx+si],al
+00000218  add [bx+si],al
+0000021A  add [bx+si],al
+0000021C  add [bx+si],al
+0000021E  add [bx+si],al
+00000220  add [bx+si],al
+00000222  add [bx+si],al
+00000224  add [bx+si],al
+00000226  add [bx+si],al
+00000228  add [bx+si],al
+0000022A  add [bx+si],al
+0000022C  add [bx+si],al
+0000022E  add [bx+si],al
+00000230  add [bx+si],al
+00000232  add [bx+si],al
+00000234  add [bx+si],al
+00000236  add [bx+si],al
+00000238  add [bx+si],al
+0000023A  add [bx+si],al
+0000023C  add [bx+si],al
+0000023E  add [bx+si],al
+00000240  add [bx+si],al
+00000242  add [bx+si],al
+00000244  add [bx+si],al
+00000246  add [bx+si],al
+00000248  add [bx+si],al
+0000024A  add [bx+si],al
+0000024C  add [bx+si],al
+0000024E  add [bx+si],al
+00000250  add [bx+si],al
+00000252  add [bx+si],al
+00000254  add [bx+si],al
+00000256  add [bx+si],al
+00000258  add [bx+si],al
+0000025A  add [bx+si],al
+0000025C  add [bx+si],al
+0000025E  add [bx+si],al
+00000260  add [bx+si],al
+00000262  add [bx+si],al
+00000264  add [bx+si],al
+00000266  add [bx+si],al
+00000268  add [bx+si],al
+0000026A  add [bx+si],al
+0000026C  add [bx+si],al
+0000026E  add [bx+si],al
+00000270  add [bx+si],al
+00000272  add [bx+si],al
+00000274  add [bx+si],al
+00000276  add [bx+si],al
+00000278  add [bx+si],al
+0000027A  add [bx+si],al
+0000027C  add [bx+si],al
+0000027E  add [bx+si],al
+00000280  add [bx+si],al
+00000282  add [bx+si],al
+00000284  add [bx+si],al
+00000286  add [bx+si],al
+00000288  add [bx+si],al
+0000028A  add [bx+si],al
+0000028C  add [bx+si],al
+0000028E  add [bx+si],al
+00000290  add [bx+si],al
+00000292  add [bx+si],al
+00000294  add [bx+si],al
+00000296  add [bx+si],al
+00000298  add [bx+si],al
+0000029A  add [bx+si],al
+0000029C  add [bx+si],al
+0000029E  add [bx+si],al
+000002A0  add [bx+si],al
+000002A2  add [bx+si],al
+000002A4  add [bx+si],al
+000002A6  add [bx+si],al
+000002A8  add [bx+si],al
+000002AA  add [bx+si],al
+000002AC  add [bx+si],al
+000002AE  add [bx+si],al
+000002B0  add [bx+si],al
+000002B2  add [bx+si],al
+000002B4  add [bx+si],al
+000002B6  add [bx+si],al
+000002B8  add [bx+si],al
+000002BA  add [bx+si],al
+000002BC  add [bx+si],al
+000002BE  add [bx+si],al
+000002C0  add [bx+si],al
+000002C2  add [bx+si],al
+000002C4  add [bx+si],al
+000002C6  add [bx+si],al
+000002C8  add [bx+si],al
+000002CA  add [bx+si],al
+000002CC  add [bx+si],al
+000002CE  add [bx+si],al
+000002D0  add [bx+si],al
+000002D2  add [bx+si],al
+000002D4  add [bx+si],al
+000002D6  add [bx+si],al
+000002D8  add [bx+si],al
+000002DA  add [bx+si],al
+000002DC  add [bx+si],al
+000002DE  add [bx+si],al
+000002E0  add [bx+si],al
+000002E2  add [bx+si],al
+000002E4  add [bx+si],al
+000002E6  add [bx+si],al
+000002E8  add [bx+si],al
+000002EA  add [bx+si],al
+000002EC  add [bx+si],al
+000002EE  add [bx+si],al
+000002F0  add [bx+si],al
+000002F2  add [bx+si],al
+000002F4  add [bx+si],al
+000002F6  add [bx+si],al
+000002F8  add [bx+si],al
+000002FA  add [bx+si],al
+000002FC  add [bx+si],al
+000002FE  add [bx+si],al
+00000300  add [bx+si],al
+00000302  add [bx+si],al
+00000304  add [bx+si],al
+00000306  add [bx+si],al
+00000308  add [bx+si],al
+0000030A  add [bx+si],al
+0000030C  add [bx+si],al
+0000030E  add [bx+si],al
+00000310  add [bx+si],al
+00000312  add [bx+si],al
+00000314  add [bx+si],al
+00000316  add [bx+si],al
+00000318  add [bx+si],al
+0000031A  add [bx+si],al
+0000031C  add [bx+si],al
+0000031E  add [bx+si],al
+00000320  add [bx+si],al
+00000322  add [bx+si],al
+00000324  add [bx+si],al
+00000326  add [bx+si],al
+00000328  add [bx+si],al
+0000032A  add [bx+si],al
+0000032C  add [bx+si],al
+0000032E  add [bx+si],al
+00000330  add [bx+si],al
+00000332  add [bx+si],al
+00000334  add [bx+si],al
+00000336  add [bx+si],al
+00000338  add [bx+si],al
+0000033A  add [bx+si],al
+0000033C  add [bx+si],al
+0000033E  add [bx+si],al
+00000340  add [bx+si],al
+00000342  add [bx+si],al
+00000344  add [bx+si],al
+00000346  add [bx+si],al
+00000348  add [bx+si],al
+0000034A  add [bx+si],al
+0000034C  add [bx+si],al
+0000034E  add [bx+si],al
+00000350  add [bx+si],al
+00000352  add [bx+si],al
+00000354  add [bx+si],al
+00000356  add [bx+si],al
+00000358  add [bx+si],al
+0000035A  add [bx+si],al
+0000035C  add [bx+si],al
+0000035E  add [bx+si],al
+00000360  add [bx+si],al
+00000362  add [bx+si],al
+00000364  add [bx+si],al
+00000366  add [bx+si],al
+00000368  add [bx+si],al
+0000036A  add [bx+si],al
+0000036C  add [bx+si],al
+0000036E  add [bx+si],al
+00000370  add [bx+si],al
+00000372  add [bx+si],al
+00000374  add [bx+si],al
+00000376  add [bx+si],al
+00000378  add [bx+si],al
+0000037A  add [bx+si],al
+0000037C  add [bx+si],al
+0000037E  add [bx+si],al
+00000380  add [bx+si],al
+00000382  add [bx+si],al
+00000384  add [bx+si],al
+00000386  add [bx+si],al
+00000388  add [bx+si],al
+0000038A  add [bx+si],al
+0000038C  add [bx+si],al
+0000038E  add [bx+si],al
+00000390  add [bx+si],al
+00000392  add [bx+si],al
+00000394  add [bx+si],al
+00000396  add [bx+si],al
+00000398  add [bx+si],al
+0000039A  add [bx+si],al
+0000039C  add [bx+si],al
+0000039E  add [bx+si],al
+000003A0  add [bx+si],al
+000003A2  add [bx+si],al
+000003A4  add [bx+si],al
+000003A6  add [bx+si],al
+000003A8  add [bx+si],al
+000003AA  add [bx+si],al
+000003AC  add [bx+si],al
+000003AE  add [bx+si],al
+000003B0  add [bx+si],al
+000003B2  add [bx+si],al
+000003B4  add [bx+si],al
+000003B6  add [bx+si],al
+000003B8  add [bx+si],al
+000003BA  add [bx+si],al
+000003BC  add [bx+si],al
+000003BE  add [bx+si],al
+000003C0  add [bx+si],al
+000003C2  add [bx+si],al
+000003C4  add [bx+si],al
+000003C6  add [bx+si],al
+000003C8  add [bx+si],al
+000003CA  add [bx+si],al
+000003CC  add [bx+si],al
+000003CE  add [bx+si],al
+000003D0  add [bx+si],al
+000003D2  add [bx+si],al
+000003D4  add [bx+si],al
+000003D6  add [bx+si],al
+000003D8  add [bx+si],al
+000003DA  add [bx+si],al
+000003DC  add [bx+si],al
+000003DE  add [bx+si],al
+000003E0  add [bx+si],al
+000003E2  add [bx+si],al
+000003E4  add [bx+si],al
+000003E6  add [bx+si],al
+000003E8  add [bx+si],al
+000003EA  add [bx+si],al
+000003EC  add [bx+si],al
+000003EE  add [bx+si],al
+000003F0  add [bx+si],al
+000003F2  add [bx+si],al
+000003F4  add [bx+si],al
+000003F6  add [bx+si],al
+000003F8  add [bx+si],al
+000003FA  add [bx+si],al
+000003FC  add [bx+si],al
+000003FE  add [bx+si],al
+00000400  add [bx+si],al
+00000402  add [bx+si],al
+00000404  add [bx+si],al
+00000406  add [bx+si],al
+00000408  add [bx+si],al
+0000040A  add [bx+si],al
+0000040C  add [bx+si],al
+0000040E  add [bx+si],al
+00000410  add [bx+si],al
+00000412  add [bx+si],al
+00000414  add [bx+si],al
+00000416  add [bx+si],al
+00000418  add [bx+si],al
+0000041A  add [bx+si],al
+0000041C  add [bx+si],al
+0000041E  add [bx+si],al
+00000420  add [bx+si],al
+00000422  add [bx+si],al
+00000424  add [bx+si],al
+00000426  add [bx+si],al
+00000428  add [bx+si],al
+0000042A  add [bx+si],al
+0000042C  add [bx+si],al
+0000042E  add [bx+si],al
+00000430  add [bx+si],dh
+00000432  add al,dh
+00000434  add [bx+si],ax
+00000436  add [bx+si],al
+00000438  add [bx+si],al
+0000043A  add [bx+si],al
+0000043C  add [bx+si],cl               ; 43Dh = 08h: timing register value assumed before the chip check
+0000043E  add [bx+si],al
+00000440  add [bx+si],al
+00000442  add [bx+si],al
+00000444  add [bx+si],al
+00000446  add [bx+si],al
+00000448  add [bx+si],al
+0000044A  add [bx+si],al
+0000044C  add [bx+si],al
+0000044E  add [bx+si],al
+00000450  add [bx+si],al
+00000452  db 0x00
+;; ===== Strategy routine (0453h) =====
+00000453  mov [cs:0x12],bx             ; save the request header pointer
+00000458  mov [cs:0x14],es
+0000045D  retf
+;; ===== Interrupt routine (045Eh): only INIT (command 0) is handled =====
+0000045E  cld
+0000045F  push ax
+00000460  push cx
+00000461  push dx
+00000462  push bx
+00000463  push si
+00000464  push di
+00000465  push ds
+00000466  push es
+00000467  push bp
+00000468  push cs
+00000469  pop ds
+0000046A  les di,[cs:0x12]
+0000046F  mov bl,[es:di+0x2]           ; command code
+00000473  or bl,bl
+00000475  jz 0x47f                     ; 0 = INIT
+00000477  mov word [es:di+0x3],0x8103  ; anything else: status 8103h (error, done, unknown command)
+0000047D  jmp short 0x49e
+0000047F  call 0xcd6                   ; INIT (0CD6h): ZF = ok
+00000482  jnz 0x48c
+00000484  mov word [es:di+0x3],0x100   ; ok: status 0100h (done). INIT has set the break address.
+0000048A  jmp short 0x49e
+0000048C  mov word [es:di+0xe],0x0     ; failed: break address CS:0000, no units (status 810Ch set by INIT)
+00000492  mov ax,cs
+00000494  mov [es:di+0x10],ax
+00000498  xor ax,ax
+0000049A  mov [es:di+0xd],al
+0000049E  pop bp
+0000049F  pop es
+000004A0  pop ds
+000004A1  pop di
+000004A2  pop si
+000004A3  pop bx
+000004A4  pop dx
+000004A5  pop cx
+000004A6  pop ax
+000004A7  retf
+;; ===== INT 13h handler (04A8h, INIT points INT 13h here unless option 3) =====
+;; Only AH=02h (read) and 03h (write) on 80h/81h are done here. AH=00h (any
+;; drive) and AH=0Dh go to the previous handler first, then SET MULTIPLE is
+;; sent again (050Ah). Everything else goes to the previous INT 13h.
+000004A8  push bx
+000004A9  pushf
+000004AA  pop bx
+000004AB  test bx,0x4000               ; flags bit 14 (NT) set?
+000004AF  jz 0x504                     ; no: everything to the previous INT 13h. Nothing in DOS sets NT on a 386/486, so this hook does nothing there (inference from the code, not tested)
+000004B1  cmp dl,0x81                  ; unit 81h with no drive 1 -> previous INT 13h
+000004B4  jnz 0x4be
+000004B6  test byte [cs:0x442],0x1
+000004BC  jnz 0x504
+000004BE  push ax
+000004BF  push ds
+000004C0  mov ax,0x70
+000004C3  mov ds,ax
+000004C5  mov ax,[0xb4]                ; DOS's saved INT 13h vector at 0070:00B4
+000004C8  mov bx,[0xb6]
+000004CC  pop ds
+000004CD  cmp ax,[cs:0x43e]            ; changed since INIT -> previous INT 13h
+000004D2  pop ax
+000004D3  jnz 0x504
+000004D5  cmp bx,[cs:0x440]
+000004DA  jnz 0x504
+000004DC  cmp dl,0x80                  ; DL 80h-81h only
+000004DF  jc 0x4f9
+000004E1  cmp dl,0x81
+000004E4  ja 0x4f9
+000004E6  cmp ah,0x2                   ; AH=02h read
+000004E9  jz 0x550
+000004EB  cmp ah,0x3                   ; AH=03h write
+000004EE  jz 0x523
+000004F0  cmp ah,0xd                   ; AH=0Dh alternate reset
+000004F3  jnz 0x4f9
+000004F5  pop bx
+000004F6  jmp short 0x50a
+000004F8  nop
+000004F9  pop bx
+000004FA  cmp ah,0x0                   ; AH=00h reset (any drive) -> 050Ah
+000004FD  jz 0x50a
+000004FF  jmp far [cs:0x16]            ; anything else -> the previous INT 13h
+00000504  pop bx
+00000505  jmp far [cs:0x16]
+;; Reset: call the previous INT 13h, copy its flags into the caller's, then on
+;; success send SET MULTIPLE again (05C4h).
+0000050A  pushf
+0000050B  call far [cs:0x16]           ; the previous INT 13h
+00000510  sti
+00000511  cld
+00000512  push bp
+00000513  mov bp,sp
+00000515  push ax
+00000516  pushf
+00000517  pop ax
+00000518  mov [bp+0x6],ax              ; its flags into the IRET frame
+0000051B  pop ax
+0000051C  pop bp
+0000051D  jc 0x522
+0000051F  call 0x5c4                   ; SET MULTIPLE again (05C4h)
+00000522  iret
+;; ----- AH=03h write: save AL, CX, DX, then 07A0h -----
+00000523  pop bx
+00000524  sti
+00000525  cld
+00000526  push bp
+00000527  mov bp,sp
+00000529  push cx
+0000052A  push dx
+0000052B  push bx
+0000052C  push si
+0000052D  push di
+0000052E  push ds
+0000052F  push es
+00000530  push ax
+00000531  push cs
+00000532  pop ds
+00000533  mov [cs:0x422],al            ; [422h] = sectors (AL)
+00000537  mov [cs:0x423],ch
+0000053C  mov [cs:0x424],cl
+00000541  mov [cs:0x425],dh
+00000546  mov [cs:0x426],dl
+0000054B  call 0x7a0                   ; WRITE (07A0h)
+0000054E  jmp short 0x57b
+;; ----- AH=02h read: save AL, CX, DX, then 0680h -----
+00000550  pop bx
+00000551  sti
+00000552  cld
+00000553  push bp
+00000554  mov bp,sp
+00000556  push cx
+00000557  push dx
+00000558  push bx
+00000559  push si
+0000055A  push di
+0000055B  push ds
+0000055C  push es
+0000055D  push ax
+0000055E  push cs
+0000055F  pop ds
+00000560  mov [cs:0x422],al            ; [422h] = sectors (AL)
+00000564  mov [cs:0x423],ch
+00000569  mov [cs:0x424],cl
+0000056E  mov [cs:0x425],dh
+00000573  mov [cs:0x426],dl
+00000578  call 0x680                   ; READ (0680h)
+0000057B  jc 0x59f                     ; carry = error
+0000057D  mov ax,[bp+0x6]
+00000580  and al,0xfe                  ; clear CF in the caller's flags
+00000582  mov [bp+0x6],ax
+00000585  pop ax
+00000586  xor ah,ah
+00000588  sub al,[cs:0x422]            ; AL = sectors done, AH = 00h
+0000058D  push ds
+0000058E  push byte +0x40
+00000590  pop ds
+00000591  mov [0x74],ah                ; 40:74 = last status
+00000595  pop ds
+00000596  pop es
+00000597  pop ds
+00000598  pop di
+00000599  pop si
+0000059A  pop bx
+0000059B  pop dx
+0000059C  pop cx
+0000059D  pop bp
+0000059E  iret
+0000059F  mov ax,[bp+0x6]              ; error: set CF, AH = [429h], AL = sectors done
+000005A2  or al,0x1
+000005A4  mov [bp+0x6],ax
+000005A7  pop ax
+000005A8  mov ah,[cs:0x429]
+000005AD  sub al,[cs:0x422]
+000005B2  push ds
+000005B3  push byte +0x40
+000005B5  pop ds
+000005B6  mov [0x74],ah                ; 40:74 = last status
+000005BA  pop ds
+000005BB  pop es
+000005BC  pop ds
+000005BD  pop di
+000005BE  pop si
+000005BF  pop bx
+000005C0  pop dx
+000005C1  pop cx
+000005C2  pop bp
+000005C3  iret
+;; ===== SET MULTIPLE again for both drives (05C4h), after a reset =====
+000005C4  pusha
+000005C5  mov byte [cs:0x427],0xa0     ; drive 0: drive/head A0h
+000005CB  cmp byte [cs:0x78],0x0       ; block size from IDENTIFY (0 = none)
+000005D1  jz 0x611
+000005D3  call 0xad9                   ; wait ready (0AD9h)
+000005D6  jc 0x611
+000005D8  mov al,[cs:0x78]
+000005DC  mov [cs:0x422],al
+000005E0  call 0xc08                   ; task file (0C08h): sector count = block size
+000005E3  mov ah,[cs:0x422]
+000005E8  xor al,al
+000005EA  ror ax,1                     ; dwords per block = block size x 128
+000005EC  mov [cs:0x41a],ax
+000005F0  mov al,0xc6                  ; SET MULTIPLE MODE (C6h)
+000005F2  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+000005F5  jc 0x611
+000005F7  call 0xaff                   ; wait for the IRQ (0AFFh)
+000005FA  jc 0x611
+000005FC  mov dx,[cs:0x433]
+00000601  add dx,byte +0x7
+00000604  in al,dx                     ; status
+00000605  test al,0x1                  ; ERR?
+00000607  jnz 0x611
+00000609  or byte [cs:0x421],0x1       ; ok: [421h] bit 0 = drive 0 block mode on
+0000060F  jmp short 0x61d
+00000611  and byte [cs:0x421],0xfe     ; failed: drive 0 block mode off
+00000617  mov byte [cs:0x78],0x0
+0000061D  test byte [cs:0x421],0x20    ; drive 1 present?
+00000623  jz 0x671
+00000625  mov byte [cs:0x427],0xb0     ; drive 1: drive/head B0h
+0000062B  cmp byte [cs:0x278],0x0
+00000631  jz 0x671
+00000633  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+00000636  jc 0x671
+00000638  mov al,[cs:0x278]
+0000063C  mov [cs:0x422],al
+00000640  call 0xc08                   ; write the CHS task file (0C08h)
+00000643  mov ah,[cs:0x422]
+00000648  xor al,al
+0000064A  ror ax,1
+0000064C  mov [cs:0x41c],ax
+00000650  mov al,0xc6                  ; SET MULTIPLE MODE (C6h)
+00000652  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000655  jc 0x671
+00000657  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+0000065A  jc 0x671
+0000065C  mov dx,[cs:0x433]
+00000661  add dx,byte +0x7
+00000664  in al,dx
+00000665  test al,0x1
+00000667  jnz 0x671
+00000669  or byte [cs:0x421],0x2       ; ok: [421h] bit 1 = drive 1 block mode on
+0000066F  jmp short 0x67d
+00000671  and byte [cs:0x421],0xfd     ; failed: drive 1 block mode off
+00000677  mov byte [cs:0x278],0x0
+0000067D  popa
+0000067E  clc
+0000067F  ret
+;; ===== READ (0680h) =====
+;; Block mode: READ MULTIPLE (C4h), one IRQ per block, then the remainder.
+;; Otherwise READ SECTORS (20h), one IRQ per sector. Data in with rep insw,
+;; or rep insd when the option byte low nibble is 4.
+00000680  call 0x96a                   ; check the segment (096Ah)
+00000683  jnc 0x688
+00000685  jmp 0x79f
+00000688  mov di,bx
+0000068A  mov si,es
+0000068C  call 0x8c4                   ; unit setup (08C4h): carry = no block mode
+0000068F  jnc 0x694
+00000691  jmp 0x74c                    ; -> single-sector read (074Ch)
+00000694  call 0xad9                   ; wait ready (0AD9h)
+00000697  jnc 0x69c
+00000699  jmp 0x79f
+0000069C  call 0x98f                   ; LBA task file (098Fh): carry = done
+0000069F  jc 0x6a9
+000006A1  call 0xc08                   ; else CHS task file (0C08h)
+000006A4  jnc 0x6a9
+000006A6  jmp 0x79f
+000006A9  mov al,0xc4                  ; READ MULTIPLE (C4h)
+000006AB  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+000006AE  jnc 0x6b3
+000006B0  jmp 0x79f
+000006B3  mov es,si
+000006B5  mov al,[cs:0x422]            ; fewer sectors left than one block?
+000006B9  cmp al,[cs:0x420]
+000006BE  jc 0x703
+000006C0  call 0xaff                   ; wait for the IRQ (0AFFh)
+000006C3  jnc 0x6c8
+000006C5  jmp 0x79f
+000006C8  call 0xb57                   ; check status (0B57h)
+000006CB  jnc 0x6d0
+000006CD  jmp 0x79f
+000006D0  mov cx,[cs:0x41e]            ; dwords per block
+000006D5  mov dx,[cs:0x433]            ; data port 1F0h
+000006DA  cli
+000006DB  cld
+000006DC  mov al,[cs:0x42d]            ; option byte low nibble 4 = 32-bit
+000006E0  and al,0xf
+000006E2  cmp al,0x4
+000006E4  jz 0x6ed
+000006E6  shl cx,1
+000006E8  rep insw                     ; 16-bit: rep insw
+000006EA  jmp short 0x6f0
+000006EC  nop
+000006ED  rep insd                     ; 32-bit: rep insd
+000006F0  sti
+000006F1  mov al,[cs:0x420]            ; sectors left -= block size
+000006F5  sub [cs:0x422],al
+000006FA  jz 0x740
+000006FC  cmp [cs:0x422],al            ; still a whole block left?
+00000701  ja 0x6c0
+00000703  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000706  jnc 0x70b
+00000708  jmp 0x79f
+0000070B  call 0xb57                   ; status to BIOS error code (0B57h)
+0000070E  jnc 0x713
+00000710  jmp 0x79f
+00000713  mov dx,[cs:0x433]            ; last part: sectors left x 128 dwords
+00000718  mov ah,[cs:0x422]
+0000071D  xor al,al
+0000071F  shr ax,1
+00000721  mov cx,ax
+00000723  cli
+00000724  cld
+00000725  mov al,[cs:0x42d]
+00000729  and al,0xf
+0000072B  cmp al,0x4
+0000072D  jz 0x736
+0000072F  shl cx,1
+00000731  rep insw                     ; rep insw
+00000733  jmp short 0x739
+00000735  nop
+00000736  rep insd                     ; rep insd
+00000739  sti
+0000073A  mov byte [cs:0x422],0x0
+00000740  clc
+00000741  mov ah,[cs:0x429]            ; any error code left in [429h] -> carry
+00000746  or ah,ah
+00000748  jz 0x79f
+0000074A  stc
+0000074B  ret
+;; single-sector read
+0000074C  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+0000074F  jc 0x79f
+00000751  call 0x98f                   ; LBA: write the task file in LBA mode if the FDPT says so (098Fh)
+00000754  jc 0x75b
+00000756  call 0xc08                   ; write the CHS task file (0C08h)
+00000759  jc 0x79f
+0000075B  mov al,0x20                  ; READ SECTORS (20h)
+0000075D  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000760  jc 0x79f
+00000762  mov es,si
+00000764  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000767  jc 0x79f
+00000769  call 0xb57                   ; status to BIOS error code (0B57h)
+0000076C  jc 0x79f
+0000076E  mov dx,[cs:0x433]
+00000773  mov cx,0x80                  ; 128 dwords = 512 bytes
+00000776  cli
+00000777  cld
+00000778  mov al,[cs:0x42d]
+0000077C  and al,0xf
+0000077E  cmp al,0x4
+00000780  jz 0x789
+00000782  shl cx,1
+00000784  rep insw                     ; rep insw
+00000786  jmp short 0x78c
+00000788  nop
+00000789  rep insd                     ; rep insd
+0000078C  sti
+0000078D  dec byte [cs:0x422]          ; next sector
+00000792  jnz 0x764
+00000794  clc
+00000795  mov ah,[cs:0x429]
+0000079A  or ah,ah
+0000079C  jz 0x79f
+0000079E  stc
+0000079F  ret
+;; ===== WRITE (07A0h) =====
+;; WRITE MULTIPLE (C5h) with block mode, else WRITE SECTORS (30h).
+;; Data out with rep outsw, or rep outsd with option low nibble 4.
+000007A0  call 0x96a                   ; check the segment (096Ah)
+000007A3  jnc 0x7a8
+000007A5  jmp 0x8c3
+000007A8  mov di,es
+000007AA  mov si,bx
+000007AC  call 0x8c4                   ; unit setup (08C4h)
+000007AF  jnc 0x7b4
+000007B1  jmp 0x86f                    ; -> single-sector write (086Fh)
+000007B4  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+000007B7  jnc 0x7bc
+000007B9  jmp 0x8c3
+000007BC  call 0x98f                   ; LBA: write the task file in LBA mode if the FDPT says so (098Fh)
+000007BF  jc 0x7c9
+000007C1  call 0xc08                   ; write the CHS task file (0C08h)
+000007C4  jnc 0x7c9
+000007C6  jmp 0x8c3
+000007C9  mov al,0xc5                  ; WRITE MULTIPLE (C5h)
+000007CB  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+000007CE  jnc 0x7d3
+000007D0  jmp 0x8c3
+000007D3  call 0xb33                   ; wait for DRQ (0B33h)
+000007D6  jnc 0x7db
+000007D8  jmp 0x8c3
+000007DB  mov ds,di
+000007DD  mov al,[cs:0x422]
+000007E1  cmp [cs:0x420],al            ; less than a block left?
+000007E6  ja 0x839
+000007E8  mov dx,[cs:0x433]
+000007ED  mov cx,[cs:0x41e]
+000007F2  cli
+000007F3  cld
+000007F4  mov al,[cs:0x42d]
+000007F8  and al,0xf
+000007FA  cmp al,0x4
+000007FC  jz 0x805
+000007FE  shl cx,1
+00000800  rep outsw                    ; rep outsw
+00000802  jmp short 0x808
+00000804  nop
+00000805  rep outsd                    ; rep outsd
+00000808  sti
+00000809  call 0xaff                   ; wait for the IRQ (0AFFh)
+0000080C  jnc 0x811
+0000080E  jmp 0x8c3
+00000811  call 0xb57                   ; status to BIOS error code (0B57h)
+00000814  jnc 0x819
+00000816  jmp 0x8c3
+00000819  test byte [cs:0x42b],0x8     ; status DRQ set: more to send
+0000081F  jnz 0x829
+00000821  mov byte [cs:0x422],0x0      ; DRQ clear: done
+00000827  clc
+00000828  ret
+00000829  mov al,[cs:0x420]
+0000082D  sub [cs:0x422],al
+00000832  cmp [cs:0x422],al
+00000837  jnc 0x7e8
+00000839  mov dx,[cs:0x433]            ; last part: sectors left x 128 dwords
+0000083E  mov ah,[cs:0x422]
+00000843  xor al,al
+00000845  shr ax,1
+00000847  mov cx,ax
+00000849  cli
+0000084A  cld
+0000084B  mov al,[cs:0x42d]
+0000084F  and al,0xf
+00000851  cmp al,0x4
+00000853  jz 0x85c
+00000855  shl cx,1
+00000857  rep outsw                    ; rep outsw
+00000859  jmp short 0x85f
+0000085B  nop
+0000085C  rep outsd                    ; rep outsd
+0000085F  sti
+00000860  mov byte [cs:0x422],0x0
+00000866  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000869  jc 0x8c3
+0000086B  call 0xb57                   ; status to BIOS error code (0B57h)
+0000086E  ret
+;; single-sector write
+0000086F  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+00000872  jc 0x8c3
+00000874  call 0x98f                   ; LBA: write the task file in LBA mode if the FDPT says so (098Fh)
+00000877  jc 0x87e
+00000879  call 0xc08                   ; write the CHS task file (0C08h)
+0000087C  jc 0x8c3
+0000087E  mov al,0x30                  ; WRITE SECTORS (30h)
+00000880  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000883  jc 0x8c3
+00000885  call 0xb33                   ; wait for DRQ (0B33h)
+00000888  jc 0x8c3
+0000088A  mov ds,di
+0000088C  mov dx,[cs:0x433]
+00000891  mov cx,0x80                  ; 128 dwords = 512 bytes
+00000894  cli
+00000895  cld
+00000896  mov al,[cs:0x42d]
+0000089A  and al,0xf
+0000089C  cmp al,0x4
+0000089E  jz 0x8a7
+000008A0  shl cx,1
+000008A2  rep outsw                    ; rep outsw
+000008A4  jmp short 0x8aa
+000008A6  nop
+000008A7  rep outsd                    ; rep outsd
+000008AA  sti
+000008AB  dec byte [cs:0x422]
+000008B0  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+000008B3  jc 0x8c3
+000008B5  call 0xb57                   ; status to BIOS error code (0B57h)
+000008B8  jc 0x8c3
+000008BA  test byte [cs:0x42b],0x8     ; DRQ set: next sector
+000008C0  jnz 0x88c
+000008C2  clc
+000008C3  ret
+;; ===== Unit setup (08C4h) =====
+;; Sets the block size ([420h]), dwords per block ([41Eh]) and the drive/head
+;; byte ([427h] = A0h or B0h + head). Carry = no block mode for this unit.
+000008C4  cmp byte [cs:0x426],0x80     ; unit 80h?
+000008CA  jz 0x8ff
+000008CC  cmp byte [cs:0x278],0x0      ; unit 81h: block size
+000008D2  jz 0x932
+000008D4  mov al,[cs:0x278]
+000008D8  mov [cs:0x420],al
+000008DC  mov ax,[cs:0x41c]
+000008E0  mov [cs:0x41e],ax
+000008E4  mov dx,[cs:0x21c]
+000008E9  mov [cs:0x428],dh
+000008EE  mov dh,[cs:0x425]
+000008F3  and dh,0xf
+000008F6  or dh,0xb0                   ; drive 1: B0h + head
+000008F9  mov [cs:0x427],dh
+000008FE  ret
+000008FF  cmp byte [cs:0x78],0x0       ; unit 80h: block size
+00000905  jz 0x94e
+00000907  mov al,[cs:0x78]
+0000090B  mov [cs:0x420],al
+0000090F  mov ax,[cs:0x41a]
+00000913  mov [cs:0x41e],ax
+00000917  mov dx,[cs:0x1c]
+0000091C  mov [cs:0x428],dh
+00000921  mov dh,[cs:0x425]
+00000926  and dh,0xf
+00000929  or dh,0xa0                   ; drive 0: A0h + head
+0000092C  mov [cs:0x427],dh
+00000931  ret
+00000932  mov dx,[cs:0x21c]            ; no block mode: carry
+00000937  mov [cs:0x428],dh
+0000093C  mov dh,[cs:0x425]
+00000941  and dh,0xf
+00000944  or dh,0xb0
+00000947  mov [cs:0x427],dh
+0000094C  stc
+0000094D  ret
+0000094E  mov dx,[cs:0x1c]
+00000953  mov [cs:0x428],dh
+00000958  mov dh,[cs:0x425]
+0000095D  and dh,0xf
+00000960  or dh,0xa0
+00000963  mov [cs:0x427],dh
+00000968  stc
+00000969  ret
+;; ===== Segment check (096Ah) =====
+;; More than 128 sectors, or 128 with a non-zero buffer offset: error 09h
+;; (DMA boundary), carry.
+0000096A  push ax
+0000096B  mov ax,0x8000
+0000096E  cmp ah,[0x422]
+00000972  ja 0x97a
+00000974  jc 0x982
+00000976  cmp al,bl
+00000978  jc 0x982
+0000097A  clc
+0000097B  mov byte [0x429],0x0         ; ok: status 00h
+00000980  pop ax
+00000981  ret
+00000982  stc
+00000983  mov byte [0x429],0x9         ; status 09h
+00000988  mov byte [0x422],0x0
+0000098D  pop ax
+0000098E  ret
+;; ===== LBA task file (098Fh) =====
+;; Only when [443h]/[444h] is set. LBA = (cylinder x FDPT heads + head) x
+;; FDPT sectors per track + sector - 1, from the caller's CHS. Writes 1F2h-1F6h
+;; with bit 6 (LBA) in 1F6h and returns carry = task file written.
+0000098F  cmp byte [cs:0x426],0x80     ; unit 80h?
+00000995  jz 0x9b5
+00000997  test byte [cs:0x444],0x1     ; drive 1 uses LBA?
+0000099D  jnz 0x9a1
+0000099F  clc                          ; no: carry clear, use CHS
+000009A0  ret
+000009A1  push ax
+000009A2  mov al,[cs:0x44b]            ; drive 1 FDPT heads and sectors per track
+000009A6  mov [cs:0x451],al
+000009AA  mov al,[cs:0x44c]
+000009AE  mov [cs:0x452],al
+000009B2  jmp short 0x9d0
+000009B4  nop
+000009B5  test byte [cs:0x443],0x1     ; drive 0 uses LBA?
+000009BB  jnz 0x9bf
+000009BD  clc
+000009BE  ret
+000009BF  push ax
+000009C0  mov al,[cs:0x447]            ; drive 0 FDPT heads and sectors per track
+000009C4  mov [cs:0x451],al
+000009C8  mov al,[cs:0x448]
+000009CC  mov [cs:0x452],al
+000009D0  push bx
+000009D1  push cx
+000009D2  push dx
+000009D3  mov al,[cs:0x423]            ; cylinder = CH + CL bits 7-6
+000009D7  mov ah,[cs:0x424]
+000009DC  mov cl,0x6
+000009DE  shr ah,cl
+000009E0  and ah,0x3
+000009E3  mov bl,[cs:0x451]
+000009E8  mov bh,0x0
+000009EA  mul bx                       ; x heads
+000009EC  mov bl,[cs:0x425]
+000009F1  mov bh,0x0
+000009F3  mov cx,0x0
+000009F6  add ax,bx                    ; + head (DH)
+000009F8  adc dx,cx
+000009FA  mov [cs:0x44d],dx
+000009FF  mov bl,[cs:0x452]
+00000A04  mov bh,0x0
+00000A06  mul bx                       ; x sectors per track
+00000A08  mov bx,[cs:0x44d]
+00000A0D  mov [cs:0x44d],ax
+00000A11  mov [cs:0x44f],dx
+00000A16  mov ax,bx
+00000A18  mov bl,[cs:0x452]
+00000A1D  mov bh,0x0
+00000A1F  mul bx
+00000A21  add [cs:0x44f],ax
+00000A26  mov ax,[cs:0x44d]
+00000A2A  mov dx,[cs:0x44f]
+00000A2F  mov bl,[cs:0x424]
+00000A34  and bl,0x3f                  ; + sector - 1
+00000A37  dec bl
+00000A39  mov bh,0x0
+00000A3B  mov cx,0x0
+00000A3E  add ax,bx
+00000A40  adc dx,cx
+00000A42  mov [cs:0x44d],ax
+00000A46  mov [cs:0x44f],dx
+00000A4B  mov dx,[cs:0x433]
+00000A50  add dx,byte +0x2             ; 1F2h: sector count
+00000A53  mov al,[cs:0x422]
+00000A57  out dx,al
+00000A58  jmp short 0xa5a
+00000A5A  jmp short 0xa5c
+00000A5C  mov ax,[cs:0x44d]
+00000A60  mov dx,[cs:0x433]
+00000A65  add dx,byte +0x3             ; 1F3h: LBA bits 7-0
+00000A68  out dx,al
+00000A69  jmp short 0xa6b
+00000A6B  jmp short 0xa6d
+00000A6D  mov dx,[cs:0x433]
+00000A72  add dx,byte +0x4             ; 1F4h: LBA bits 15-8
+00000A75  mov al,ah
+00000A77  out dx,al
+00000A78  jmp short 0xa7a
+00000A7A  jmp short 0xa7c
+00000A7C  mov ax,[cs:0x44f]
+00000A80  mov dx,[cs:0x433]
+00000A85  add dx,byte +0x5             ; 1F5h: LBA bits 23-16
+00000A88  out dx,al
+00000A89  jmp short 0xa8b
+00000A8B  jmp short 0xa8d
+00000A8D  and ah,0xf
+00000A90  mov al,[cs:0x427]
+00000A94  and al,0xf0
+00000A96  or al,0x40                   ; 1F6h: drive bit from [427h], bit 6 = LBA, LBA bits 27-24
+00000A98  or al,ah
+00000A9A  mov dx,[cs:0x433]
+00000A9F  add dx,byte +0x6
+00000AA2  out dx,al
+00000AA3  pop dx
+00000AA4  pop cx
+00000AA5  pop bx
+00000AA6  pop ax
+00000AA7  stc                          ; carry = done
+00000AA8  ret
+;; ===== Wait for BSY clear (0AA9h) =====
+;; 16 rounds of 65536 refresh-bit edges (port 61h bit 4), about 16 s.
+00000AA9  sti
+00000AAA  push cx
+00000AAB  push dx
+00000AAC  push ax
+00000AAD  mov cx,0x10                  ; 16 rounds
+00000AB0  mov dx,[cs:0x433]
+00000AB5  add dx,byte +0x7             ; 1F7h: status
+00000AB8  mov ah,0x80                  ; BSY
+00000ABA  push cx
+00000ABB  xor cx,cx
+00000ABD  call 0xc6f                   ; poll (0C6Fh)
+00000AC0  pop cx
+00000AC1  jnc 0xad5
+00000AC3  loop 0xaba
+00000AC5  in al,dx
+00000AC6  mov [cs:0x42b],al
+00000ACA  pop ax
+00000ACB  mov ah,0x80                  ; timeout: AH = 80h
+00000ACD  mov [cs:0x429],ah
+00000AD2  stc
+00000AD3  jmp short 0xad6
+00000AD5  pop ax
+00000AD6  pop dx
+00000AD7  pop cx
+00000AD8  ret
+;; ===== Wait for BSY clear and DRDY (0AD9h) =====
+00000AD9  mov cx,0xc00                 ; up to 3072 tries
+00000ADC  call 0xaa9                   ; wait for BSY clear (0AA9h)
+00000ADF  jnc 0xafd
+00000AE1  mov dx,[cs:0x433]
+00000AE6  add dx,byte +0x7             ; 1F7h: status
+00000AE9  in al,dx
+00000AEA  test al,0x40                 ; DRDY?
+00000AEC  jz 0xaf0
+00000AEE  loop 0xadc
+00000AF0  mov ah,0xaa                  ; not ready: error AAh
+00000AF2  mov [cs:0x429],ah
+00000AF7  mov [cs:0x42b],al
+00000AFB  stc
+00000AFC  ret
+00000AFD  clc
+00000AFE  ret
+;; ===== Wait for the IRQ (0AFFh) =====
+;; INT 15h AX=9000h (device busy, disk), then poll the BIOS's IRQ 14 flag
+;; at 40:8E (bit 7) for 16 rounds of 65536 refresh-bit edges.
+00000AFF  clc
+00000B00  mov ax,0x9000
+00000B03  int 0x15                     ; INT 15h AX=9000h: device busy (disk)
+00000B05  sti
+00000B06  jc 0xb1c
+00000B08  push ds
+00000B09  push byte +0x40
+00000B0B  pop ds
+00000B0C  mov bx,0x8e                  ; 40:8E: hard disk interrupt flag
+00000B0F  mov dx,0x10                  ; 16 rounds
+00000B12  xor cx,cx
+00000B14  call 0xcaf                   ; poll (0CAFh)
+00000B17  jnc 0xb26
+00000B19  dec dx
+00000B1A  jnz 0xb12
+00000B1C  mov ah,0x80                  ; timeout: AH = 80h
+00000B1E  mov [cs:0x429],ah
+00000B23  stc
+00000B24  pop ds
+00000B25  ret
+00000B26  mov ah,0x0
+00000B28  mov [cs:0x429],ah
+00000B2D  mov byte [bx],0x0            ; clear the flag
+00000B30  clc
+00000B31  pop ds
+00000B32  ret
+;; ===== Wait for DRQ (0B33h), 200 refresh-bit edges =====
+00000B33  push ax
+00000B34  mov cx,0xc8
+00000B37  mov dx,[cs:0x433]
+00000B3C  add dx,byte +0x7             ; 1F7h: status
+00000B3F  mov ah,0x8                   ; DRQ
+00000B41  call 0xc8f                   ; poll status until (status AND AH) <> 0 (0C8Fh)
+00000B44  jnc 0xb55
+00000B46  in al,dx
+00000B47  mov [cs:0x42b],al
+00000B4B  pop ax
+00000B4C  mov ah,0x80                  ; timeout: AH = 80h
+00000B4E  mov [cs:0x429],ah
+00000B53  jmp short 0xb56
+00000B55  pop ax
+00000B56  ret
+;; ===== Status to BIOS error code (0B57h) =====
+;; Carry unless the code is 00h or 11h (corrected).
+00000B57  mov dx,[cs:0x433]
+00000B5C  add dx,byte +0x7             ; 1F7h: status
+00000B5F  in al,dx
+00000B60  mov [cs:0x42b],al
+00000B64  mov ah,0x11                  ; CORR: 11h (ECC corrected)
+00000B66  test al,0x4
+00000B68  jnz 0xbb5
+00000B6A  mov ah,0xcc                  ; DF: CCh (write fault)
+00000B6C  test al,0x20
+00000B6E  jnz 0xbb5
+00000B70  mov ah,0xaa                  ; DRDY clear: AAh (not ready)
+00000B72  test al,0x40
+00000B74  jz 0xbb5
+00000B76  mov ah,0x40                  ; DSC clear: 40h (seek failed)
+00000B78  test al,0x10
+00000B7A  jz 0xbb5
+00000B7C  mov ah,0x0                   ; ERR clear: 00h
+00000B7E  test al,0x1
+00000B80  jz 0xbb5
+00000B82  mov dx,[cs:0x433]
+00000B87  add dx,byte +0x1             ; 1F1h: error register
+00000B8A  in al,dx
+00000B8B  mov [cs:0x42c],al
+00000B8F  mov ah,0x2                   ; AMNF: 02h (address mark not found)
+00000B91  test al,0x1
+00000B93  jnz 0xbb5
+00000B95  mov ah,0x1                   ; ABRT: 01h
+00000B97  test al,0x4
+00000B99  jnz 0xbb5
+00000B9B  mov ah,0x4                   ; IDNF: 04h (sector not found)
+00000B9D  test al,0x10
+00000B9F  jnz 0xbb5
+00000BA1  mov ah,0x10                  ; UNC: 10h (bad ECC)
+00000BA3  test al,0x40
+00000BA5  jnz 0xbb5
+00000BA7  mov ah,0x40                  ; TK0NF: 40h (seek failed)
+00000BA9  test al,0x2
+00000BAB  jnz 0xbb5
+00000BAD  mov ah,0xa                   ; BBK: 0Ah (bad sector)
+00000BAF  test al,0x80
+00000BB1  jnz 0xbb5
+00000BB3  mov ah,0xbb                  ; other: BBh (undefined error)
+00000BB5  mov [cs:0x429],ah
+00000BBA  or ah,ah
+00000BBC  jz 0xbc5
+00000BBE  cmp ah,0x11
+00000BC1  jz 0xbc5
+00000BC3  stc
+00000BC4  ret
+00000BC5  clc
+00000BC6  ret
+;; ===== Issue an ATA command (0BC7h): AL = command =====
+;; Waits for BSY clear, clears 40:8E, unmasks IRQ 14 (slave PIC bit 6) and
+;; the cascade (master PIC bit 2), writes the command to 1F7h.
+00000BC7  call 0xaa9                   ; wait for BSY clear (0AA9h)
+00000BCA  jnc 0xbcd
+00000BCC  ret
+00000BCD  cli
+00000BCE  push ds
+00000BCF  push byte +0x40
+00000BD1  pop ds
+00000BD2  push ax
+00000BD3  mov byte [0x8e],0x0          ; clear the IRQ flag at 40:8E
+00000BD8  in al,0xa1                   ; slave PIC mask
+00000BDA  jmp short 0xbdc
+00000BDC  jmp short 0xbde
+00000BDE  and al,0xbf                  ; unmask IRQ 14
+00000BE0  out 0xa1,al
+00000BE2  jmp short 0xbe4
+00000BE4  jmp short 0xbe6
+00000BE6  in al,0x21                   ; master PIC mask
+00000BE8  and al,0xfb                  ; unmask IRQ 2 (cascade)
+00000BEA  jmp short 0xbec
+00000BEC  jmp short 0xbee
+00000BEE  out 0x21,al
+00000BF0  jmp short 0xbf2
+00000BF2  jmp short 0xbf4
+00000BF4  pop ax
+00000BF5  push dx
+00000BF6  mov dx,[cs:0x433]
+00000BFB  add dx,byte +0x7             ; 1F7h
+00000BFE  jmp short 0xc00
+00000C00  jmp short 0xc02
+00000C02  out dx,al                    ; command
+00000C03  pop dx
+00000C04  pop ds
+00000C05  clc
+00000C06  sti
+00000C07  ret
+;; ===== CHS task file (0C08h) =====
+00000C08  mov dx,[cs:0x433]
+00000C0D  add dx,byte +0x2             ; 1F2h: sector count
+00000C10  mov al,[cs:0x422]            ; sectors left
+00000C14  out dx,al
+00000C15  jmp short 0xc17
+00000C17  jmp short 0xc19
+00000C19  mov al,[cs:0x424]            ; sector number: CL bits 5-0
+00000C1D  and al,0x3f
+00000C1F  mov dx,[cs:0x433]
+00000C24  add dx,byte +0x3             ; 1F3h
+00000C27  out dx,al
+00000C28  jmp short 0xc2a
+00000C2A  jmp short 0xc2c
+00000C2C  mov al,[cs:0x423]            ; cylinder low: CH
+00000C30  mov dx,[cs:0x433]
+00000C35  add dx,byte +0x4             ; 1F4h
+00000C38  out dx,al
+00000C39  jmp short 0xc3b
+00000C3B  jmp short 0xc3d
+00000C3D  mov al,[cs:0x424]            ; cylinder high: CL bits 7-6
+00000C41  mov cl,0x6
+00000C43  shr al,cl
+00000C45  mov dl,[cs:0x428]            ; OR bits 7-6 of the unit's IDENTIFY cylinder high byte, as bits 3-2. Zero for drives under 16384 cylinders. Purpose not known.
+00000C4A  mov cl,0x4
+00000C4C  shr dl,cl
+00000C4E  and dl,0xc
+00000C51  or al,dl
+00000C53  mov dx,[cs:0x433]
+00000C58  add dx,byte +0x5             ; 1F5h
+00000C5B  out dx,al
+00000C5C  jmp short 0xc5e
+00000C5E  jmp short 0xc60
+00000C60  mov dx,[cs:0x433]
+00000C65  add dx,byte +0x6             ; 1F6h: drive/head
+00000C68  mov al,[cs:0x427]            ; [427h]
+00000C6C  out dx,al
+00000C6D  clc
+00000C6E  ret
+;; ===== Poll helpers (0C6Fh, 0C8Fh, 0CAFh) =====
+;; CX = number of refresh-bit edges (0 = 65536). 0C6Fh waits for (status AND
+;; AH) = 0, 0C8Fh for <> 0, 0CAFh for bit 7 of [BX] set. Carry = timeout.
+00000C6F  push ax
+00000C70  in al,dx
+00000C71  test ah,al
+00000C73  jz 0xc8d
+00000C75  in al,0x61                   ; port 61h bit 4: refresh toggle, about 15 us per edge
+00000C77  test al,0x10
+00000C79  jz 0xc75
+00000C7B  dec cx
+00000C7C  jz 0xc8c
+00000C7E  in al,dx
+00000C7F  test ah,al
+00000C81  jz 0xc8d
+00000C83  in al,0x61
+00000C85  test al,0x10
+00000C87  jnz 0xc83
+00000C89  dec cx
+00000C8A  jnz 0xc70
+00000C8C  stc
+00000C8D  pop ax
+00000C8E  ret
+00000C8F  push ax                      ; wait for (status AND AH) <> 0
+00000C90  in al,dx
+00000C91  test ah,al
+00000C93  jnz 0xcad
+00000C95  in al,0x61
+00000C97  test al,0x10
+00000C99  jz 0xc95
+00000C9B  dec cx
+00000C9C  jz 0xcac
+00000C9E  in al,dx
+00000C9F  test ah,al
+00000CA1  jnz 0xcad
+00000CA3  in al,0x61
+00000CA5  test al,0x10
+00000CA7  jnz 0xca3
+00000CA9  dec cx
+00000CAA  jnz 0xc90
+00000CAC  stc
+00000CAD  pop ax
+00000CAE  ret
+00000CAF  push ax                      ; wait for [BX] bit 7 (40:8E)
+00000CB0  test byte [bx],0x80
+00000CB3  jnz 0xcd4
+00000CB5  jmp short 0xcb7
+00000CB7  test byte [bx],0x80
+00000CBA  jnz 0xcd4
+00000CBC  in al,0x61
+00000CBE  test al,0x10
+00000CC0  jz 0xcb7
+00000CC2  dec cx
+00000CC3  jz 0xcd3
+00000CC5  test byte [bx],0x80
+00000CC8  jnz 0xcd4
+00000CCA  in al,0x61
+00000CCC  test al,0x10
+00000CCE  jnz 0xcc5
+00000CD0  dec cx
+00000CD1  jnz 0xcb0
+00000CD3  stc
+00000CD4  pop ax
+00000CD5  ret
+;; ===== INIT (0CD6h) =====
+;; DOS version, chip check, drive 0 and drive 1 IDENTIFY and SET MULTIPLE,
+;; drive table lookup, clock measurement, timing register, INT 13h hook,
+;; FDPT/LBA check. Returns ZF set on success.
+00000CD6  mov ah,0x30
+00000CD8  int 0x21                     ; DOS version
+00000CDA  cmp al,0x3                   ; 3.0 or later
+00000CDC  jnc 0xce1
+00000CDE  jmp 0xf9e                    ; no: "requires DOS 3.0" (0F9Eh)
+00000CE1  call 0x1aac                  ; find the chip (1AACh)
+00000CE4  jnc 0xce9
+00000CE6  jmp 0xf96                    ; not found: "does not show the QD6500" (0F96h)
+00000CE9  mov al,[cs:0x430]            ; config register
+00000CED  test al,0x8                  ; bit 3: chip disabled
+00000CEF  jz 0xcf4
+00000CF1  jmp 0xf8e                    ; -> "IDE VESA local bus is disable!" (0F8Eh)
+00000CF4  mov al,[cs:0x430]
+00000CF8  test al,0x1                  ; bit 0: IDE at 1F0h (set) or 170h
+00000CFA  jz 0xd06
+00000CFC  mov word [cs:0x433],0x1f0
+00000D03  jmp short 0xd0d
+00000D05  nop
+00000D06  mov word [cs:0x433],0x170
+00000D0D  mov al,[cs:0x430]
+00000D11  test al,0x2                  ; bit 1: chip at B0h (set) or 30h
+00000D13  jz 0xd1f
+00000D15  mov word [cs:0x431],0xb0     ; chip base B0h
+00000D1C  jmp short 0xd26
+00000D1E  nop
+00000D1F  mov word [cs:0x431],0x30     ; chip base 30h
+00000D26  mov word [cs:0x433],0x1f0    ; IDE base 1F0h in all cases: the 170h setting above is overwritten
+00000D2D  mov byte [cs:0x442],0x0      ; drive 1 not ruled out yet
+00000D33  or byte [cs:0x421],0x4
+00000D39  clc
+00000D3A  mov ah,0x10                  ; INT 13h AH=10h test drive ready, drive 80h (through the BIOS)
+00000D3C  mov dl,0x80
+00000D3E  int 0x13
+00000D40  jnc 0xd45
+00000D42  jmp 0xfa6                    ; no drive: "No active hard disk" (0FA6h)
+00000D45  or byte [cs:0x421],0x10      ; drive 0 present
+00000D4B  mov byte [cs:0x427],0x0      ; drive/head 00h (drive 0)
+00000D51  call 0xad9                   ; wait ready (0AD9h)
+00000D54  jnc 0xd59
+00000D56  jmp 0xe04
+00000D59  call 0xc08                   ; write the CHS task file (0C08h)
+00000D5C  mov al,0xec                  ; IDENTIFY DEVICE (ECh)
+00000D5E  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000D61  jnc 0xd66
+00000D63  jmp 0xe04
+00000D66  call 0xaff                   ; wait for the IRQ (0AFFh)
+00000D69  jnc 0xd6e
+00000D6B  jmp 0xe04
+00000D6E  mov di,0x1a                  ; into 001Ah
+00000D71  push cs
+00000D72  pop es
+00000D73  mov dx,[cs:0x433]
+00000D78  cli
+00000D79  cld
+00000D7A  mov cx,0x100
+00000D7D  rep insw                     ; 256 words
+00000D7F  sti
+00000D80  mov di,0x50                  ; model number (word 27)
+00000D83  call 0x1258                  ; drive table lookup (1258h)
+00000D86  mov ax,[cs:0x1cbc]           ; matched entry -> drive 0's entry pointer
+00000D8A  mov [cs:0x1cbe],ax
+00000D8E  cmp byte [cs:0x78],0x0       ; block size from IDENTIFY word 47
+00000D94  jz 0xe04
+00000D96  mov al,[cs:0x42d]            ; option 3: no block mode
+00000D9A  and al,0xf
+00000D9C  cmp al,0x3
+00000D9E  jz 0xe04
+00000DA0  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+00000DA3  jc 0xe04
+00000DA5  mov al,[cs:0x78]
+00000DA9  cmp al,0x10                  ; at most 16 sectors
+00000DAB  jna 0xdb5
+00000DAD  mov byte [cs:0x78],0x10
+00000DB3  mov al,0x10
+00000DB5  mov di,0x1a                  ; IDENTIFY word 59
+00000DB8  add di,byte +0x76
+00000DBB  mov ax,[cs:di]
+00000DBE  test ax,0x100                ; bit 8: the current setting is valid
+00000DC1  jz 0xdcb
+00000DC3  cmp al,0x0
+00000DC5  jz 0xdcb
+00000DC7  mov [cs:0x78],al             ; use the current block size
+00000DCB  mov al,[cs:0x78]
+00000DCF  mov [cs:0x422],al
+00000DD3  call 0xc08                   ; write the CHS task file (0C08h)
+00000DD6  mov ah,[cs:0x422]
+00000DDB  xor al,al
+00000DDD  ror ax,1
+00000DDF  mov [cs:0x41a],ax
+00000DE3  mov al,0xc6                  ; SET MULTIPLE MODE (C6h)
+00000DE5  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000DE8  jc 0xe04
+00000DEA  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000DED  jc 0xe04
+00000DEF  mov dx,[cs:0x433]
+00000DF4  add dx,byte +0x7
+00000DF7  in al,dx                     ; status
+00000DF8  test al,0x1                  ; ERR?
+00000DFA  jnz 0xe04
+00000DFC  or byte [cs:0x421],0x1       ; ok: drive 0 block mode on
+00000E02  jmp short 0xe10
+00000E04  and byte [cs:0x421],0xfe     ; failed or not used: block mode off
+00000E0A  mov byte [cs:0x78],0x0
+00000E10  cli
+00000E11  mov dx,0x70                  ; CMOS 1Ah: drive 1 type (extended)
+00000E14  mov al,0x1a
+00000E16  out dx,al
+00000E17  jmp short 0xe19
+00000E19  jmp short 0xe1b
+00000E1B  mov dx,0x71
+00000E1E  in al,dx
+00000E1F  jmp short 0xe21
+00000E21  jmp short 0xe23
+00000E23  sti
+00000E24  cmp al,0x0                   ; zero: no drive 1
+00000E26  jnz 0xe2b
+00000E28  jmp short 0xe34
+00000E2A  nop
+00000E2B  clc
+00000E2C  mov ah,0x10                  ; INT 13h AH=10h, drive 81h
+00000E2E  mov dl,0x81
+00000E30  int 0x13
+00000E32  jnc 0xe49
+00000E34  and byte [cs:0x421],0xdf     ; no drive 1
+00000E3A  mov byte [cs:0x278],0x0
+00000E40  mov byte [cs:0x442],0x1      ; [442h] bit 0: no drive 1
+00000E46  jmp 0xf14
+00000E49  or byte [cs:0x421],0x20      ; drive 1 present
+00000E4F  mov byte [cs:0x427],0x10     ; drive/head 10h (drive 1)
+00000E55  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+00000E58  jnc 0xe5d
+00000E5A  jmp 0xf08
+00000E5D  call 0xc08                   ; write the CHS task file (0C08h)
+00000E60  mov al,0xec                  ; IDENTIFY DEVICE (ECh)
+00000E62  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000E65  jnc 0xe6a
+00000E67  jmp 0xf08
+00000E6A  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000E6D  jnc 0xe72
+00000E6F  jmp 0xf08
+00000E72  mov di,0x21a                 ; into 021Ah
+00000E75  push cs
+00000E76  pop es
+00000E77  mov dx,[cs:0x433]
+00000E7C  cli
+00000E7D  cld
+00000E7E  mov cx,0x100
+00000E81  rep insw
+00000E83  sti
+00000E84  mov di,0x250                 ; model number
+00000E87  call 0x1258                  ; drive table lookup (1258h)
+00000E8A  mov ax,[cs:0x1cbc]           ; matched entry -> drive 1's entry pointer
+00000E8E  mov [cs:0x1cc0],ax
+00000E92  cmp byte [cs:0x278],0x0
+00000E98  jz 0xf08
+00000E9A  mov al,[cs:0x42d]
+00000E9E  and al,0xf
+00000EA0  cmp al,0x3
+00000EA2  jz 0xf08
+00000EA4  call 0xad9                   ; wait for BSY clear and DRDY (0AD9h)
+00000EA7  jc 0xf08
+00000EA9  mov al,[cs:0x278]
+00000EAD  cmp al,0x10                  ; at most 16 sectors
+00000EAF  jna 0xeb9
+00000EB1  mov byte [cs:0x278],0x10
+00000EB7  mov al,0x10
+00000EB9  mov di,0x21a
+00000EBC  add di,byte +0x76
+00000EBF  mov ax,[cs:di]
+00000EC2  test ax,0x100                ; word 59 bit 8
+00000EC5  jz 0xecf
+00000EC7  cmp al,0x0
+00000EC9  jz 0xecf
+00000ECB  mov [cs:0x278],al
+00000ECF  mov al,[cs:0x278]
+00000ED3  mov [cs:0x422],al
+00000ED7  call 0xc08                   ; write the CHS task file (0C08h)
+00000EDA  mov ah,[cs:0x422]
+00000EDF  xor al,al
+00000EE1  ror ax,1
+00000EE3  mov [cs:0x41c],ax
+00000EE7  mov al,0xc6                  ; SET MULTIPLE MODE (C6h)
+00000EE9  call 0xbc7                   ; issue the ATA command in AL (0BC7h)
+00000EEC  jc 0xf08
+00000EEE  call 0xaff                   ; wait for the IRQ 14 flag at 40:8E (0AFFh)
+00000EF1  jc 0xf08
+00000EF3  mov dx,[cs:0x433]
+00000EF8  add dx,byte +0x7
+00000EFB  in al,dx
+00000EFC  test al,0x1
+00000EFE  jnz 0xf08
+00000F00  or byte [cs:0x421],0x2       ; ok: drive 1 block mode on
+00000F06  jmp short 0xf14
+00000F08  and byte [cs:0x421],0xfd     ; failed or not used: block mode off
+00000F0E  mov byte [cs:0x278],0x0
+00000F14  call 0x1b3c                  ; measure the VL-bus clock (1B3Ch)
+00000F17  les di,[cs:0x12]
+00000F1C  mov ax,0x3513                ; save the INT 13h vector
+00000F1F  int 0x21
+00000F21  mov [cs:0x16],bx
+00000F26  mov bx,es
+00000F28  mov [cs:0x18],bx
+00000F2D  mov al,[cs:0x42d]            ; option 3: leave INT 13h alone
+00000F31  and al,0xf
+00000F33  cmp al,0x3
+00000F35  jz 0xf43
+00000F37  mov dx,0x4a8                 ; INT 13h -> CS:04A8h
+00000F3A  push ds
+00000F3B  push cs
+00000F3C  pop ds
+00000F3D  mov ax,0x2513
+00000F40  int 0x21
+00000F42  pop ds
+00000F43  les di,[cs:0x12]
+00000F48  mov ax,0xcd6                 ; break address CS:0CD6h: INIT and the drive table are dropped
+00000F4B  mov [es:di+0xe],ax
+00000F4F  mov [es:di+0x10],cs
+00000F53  mov ax,0x0
+00000F56  mov [es:di+0xd],al
+00000F5A  call 0x1162                  ; IDENTIFY timing and the speed switch (1162h)
+00000F5D  call 0x107c                  ; write the timing register (107Ch)
+00000F60  call 0xfef                   ; FDPTs and LBA (0FEFh)
+00000F63  mov bx,0x275a                ; "QD6500 ... Ver 2.4 / uses the QD6500 ... / Successfully Initialized"
+00000F66  mov cx,0x86
+00000F69  push ds
+00000F6A  push cs
+00000F6B  pop ds
+00000F6C  call 0xfc8                   ; clear the screen and print a message (0FC8h)
+00000F6F  pop ds
+00000F70  jmp short 0xf72
+00000F72  jmp short 0xf74
+00000F74  jmp short 0xf76
+00000F76  push ds                      ; save DOS's INT 13h vector at 0070:00B4
+00000F77  mov ax,0x70
+00000F7A  mov ds,ax
+00000F7C  mov ax,[0xb4]
+00000F7F  mov [cs:0x43e],ax
+00000F83  mov ax,[0xb6]
+00000F86  mov [cs:0x440],ax
+00000F8A  pop ds
+00000F8B  xor ax,ax                    ; ZF set: ok
+00000F8D  ret
+;; Failure messages: each is printed, then a key is awaited.
+00000F8E  mov bx,0x2953                ; "QD6500 IDE VESA local bus is disable!"
+00000F91  mov cx,0x9d
+00000F94  jmp short 0xfae
+00000F96  mov bx,0x28a0                ; "Your system does not show the QD6500 VESA IDE chip present!"
+00000F99  mov cx,0xb3
+00000F9C  jmp short 0xfae
+00000F9E  mov bx,0x29f0                ; "This device driver requires DOS 3.0 or above."
+00000FA1  mov cx,0xa4
+00000FA4  jmp short 0xfae
+00000FA6  mov bx,0x27e0                ; "This device driver is for IDE disk only. No active hard disk is found"
+00000FA9  mov cx,0xc0
+00000FAC  jmp short 0xfae
+00000FAE  mov word [es:di+0x3],0x810c  ; status 810Ch (error, done, general failure)
+00000FB4  push ds
+00000FB5  push cs
+00000FB6  pop ds
+00000FB7  call 0xfc8                   ; clear the screen and print a message (0FC8h)
+00000FBA  pop ds
+00000FBB  xor ax,ax                    ; wait for a key
+00000FBD  int 0x16
+00000FBF  les di,[cs:0x12]
+00000FC4  or ax,0xffff                 ; ZF clear: failed
+00000FC7  ret
+;; ===== Print (0FC8h): clear the screen, INT 10h AH=13h, BX = text, CX = length =====
+00000FC8  push es
+00000FC9  push bp
+00000FCA  push bx
+00000FCB  push cx
+00000FCC  push cs
+00000FCD  pop es
+00000FCE  mov ah,0x6                   ; INT 10h AH=06h: clear rows 0-24
+00000FD0  mov al,0x0
+00000FD2  mov ch,0x0
+00000FD4  mov cl,0x0
+00000FD6  mov dh,0x18
+00000FD8  mov dl,0x4f
+00000FDA  mov bh,0x7
+00000FDC  int 0x10
+00000FDE  xor dx,dx
+00000FE0  mov ah,0x13                  ; INT 10h AH=13h: write string ES:BP at row 0
+00000FE2  mov bl,0x7
+00000FE4  mov al,0x1
+00000FE6  mov bh,0x0
+00000FE8  pop cx
+00000FE9  pop bp
+00000FEA  int 0x10
+00000FEC  pop bp
+00000FED  pop es
+00000FEE  ret
+;; ===== FDPTs and LBA (0FEFh) =====
+;; A drive uses LBA when its FDPT (INT 41h / INT 46h) has the enhanced
+;; signature A0h in byte 3 and IDENTIFY word 49 bit 9 (LBA) is set. The
+;; FDPT's logical heads (byte 2) and sectors per track (byte 0Eh) are kept.
+00000FEF  push es
+00000FF0  mov byte [cs:0x443],0x0
+00000FF6  mov byte [cs:0x444],0x0
+00000FFC  mov ah,0x35                  ; INT 41h vector: drive 0 FDPT
+00000FFE  mov al,0x41
+00001000  int 0x21
+00001002  mov ax,[es:bx]
+00001005  mov [cs:0x445],ax
+00001009  mov al,[es:bx+0x2]
+0000100D  mov [cs:0x447],al
+00001011  mov al,[es:bx+0xe]
+00001015  mov [cs:0x448],al
+00001019  mov al,[es:bx+0x3]           ; byte 3: signature
+0000101D  and al,0xf0
+0000101F  cmp al,0xa0                  ; A0h: enhanced table
+00001021  jnz 0x1037
+00001023  mov bx,0x1a                  ; IDENTIFY word 49
+00001026  add bx,byte +0x62
+00001029  mov ax,[cs:bx]
+0000102C  test ah,0x2                  ; bit 9: LBA supported
+0000102F  jz 0x1037
+00001031  mov byte [cs:0x443],0x1      ; drive 0 uses LBA
+00001037  test byte [cs:0x421],0x20
+0000103D  jz 0x107a
+0000103F  mov ah,0x35                  ; INT 46h vector: drive 1 FDPT
+00001041  mov al,0x46
+00001043  int 0x21
+00001045  mov ax,[es:bx]
+00001048  mov [cs:0x449],ax
+0000104C  mov al,[es:bx+0x2]
+00001050  mov [cs:0x44b],al
+00001054  mov al,[es:bx+0xe]
+00001058  mov [cs:0x44c],al
+0000105C  mov al,[es:bx+0x3]
+00001060  and al,0xf0
+00001062  cmp al,0xa0
+00001064  jnz 0x107a
+00001066  mov bx,0x21a
+00001069  add bx,byte +0x62
+0000106C  mov ax,[cs:bx]
+0000106F  test ah,0x2
+00001072  jz 0x107a
+00001074  mov byte [cs:0x444],0x1      ; drive 1 uses LBA
+0000107A  pop es
+0000107B  ret
+;; ===== Timing register (107Ch) =====
+;; Takes the larger active and the larger recovery time (ns) of the two
+;; drives' table entries, converts each to clocks = ns / period + 1 (period
+;; from 1B3Ch) and writes one value for both drives to 30h/B0h:
+;;   period <= 29 ns (above 33 MHz): active 1-8 -> bits 2-0 = 8 - clocks,
+;;                                  recovery 3-18 -> bits 7-4 = 18 - clocks
+;;   period > 29 ns (33 MHz or less): active 2-9 -> 9 - clocks,
+;;                                  recovery 0-15 -> 15 - clocks
+;; Bit 3 is always set. The choice follows the measured period, not config
+;; bit 2. Examples at 33 MHz (30 ns): unknown 1Bh, slow 3Bh, medium1 5Ch,
+;; medium2 6Dh, fast 8Dh. At 40 MHz (25 ns): 18h, 48h, 6Ah, 7Bh, 9Bh.
+0000107C  push ax
+0000107D  push bx
+0000107E  push cx
+0000107F  push dx
+00001080  mov bx,[cs:0x1cbe]           ; drive 0's entry: active ns
+00001085  mov ax,[cs:bx]
+00001088  mov [cs:0x1cc2],ax
+0000108C  mov ax,[cs:bx+0x2]           ; recovery ns
+00001090  mov [cs:0x1cc4],ax
+00001094  test byte [cs:0x421],0x20    ; drive 1 present?
+0000109A  jz 0x10be
+0000109C  mov bx,[cs:0x1cc0]           ; drive 1's entry: keep the larger
+000010A1  mov ax,[cs:bx]
+000010A4  cmp ax,[cs:0x1cc2]
+000010A9  jna 0x10af
+000010AB  mov [cs:0x1cc2],ax
+000010AF  mov ax,[cs:bx+0x2]
+000010B3  cmp ax,[cs:0x1cc4]
+000010B8  jna 0x10be
+000010BA  mov [cs:0x1cc4],ax
+000010BE  mov ax,[cs:0x1cc2]
+000010C2  mov bx,[cs:0x43b]            ; clock period (ns)
+000010C7  xor bh,bh
+000010C9  div bl
+000010CB  inc al                       ; active clocks = ns / period + 1
+000010CD  mov cl,al
+000010CF  mov ax,[cs:0x1cc4]
+000010D3  mov bx,[cs:0x43b]
+000010D8  xor bh,bh
+000010DA  div bl
+000010DC  inc al                       ; recovery clocks
+000010DE  mov ch,al
+000010E0  mov ax,[cs:0x43b]
+000010E4  cmp ax,0x1d                  ; period above 29 ns?
+000010E7  ja 0x111a
+000010E9  cmp cl,0x8                   ; above 33 MHz: active 1-8
+000010EC  jna 0x10f3
+000010EE  mov cl,0x8
+000010F0  jmp short 0x10fa
+000010F2  nop
+000010F3  cmp cl,0x1
+000010F6  jnc 0x10fa
+000010F8  mov cl,0x1
+000010FA  mov al,0x8                   ; bits 2-0 = 8 - clocks
+000010FC  sub al,cl
+000010FE  mov cl,al
+00001100  cmp ch,0x12                  ; recovery 3-18
+00001103  jna 0x110a
+00001105  mov ch,0x12
+00001107  jmp short 0x1111
+00001109  nop
+0000110A  cmp ch,0x3
+0000110D  jnc 0x1111
+0000110F  mov ch,0x3
+00001111  mov al,0x12                  ; bits 7-4 = 18 - clocks
+00001113  sub al,ch
+00001115  mov ch,al
+00001117  jmp short 0x1148
+00001119  nop
+0000111A  cmp cl,0x9                   ; 33 MHz or less: active 2-9
+0000111D  jna 0x1124
+0000111F  mov cl,0x9
+00001121  jmp short 0x112b
+00001123  nop
+00001124  cmp cl,0x2
+00001127  jnc 0x112b
+00001129  mov cl,0x2
+0000112B  mov al,0x9                   ; bits 2-0 = 9 - clocks
+0000112D  sub al,cl
+0000112F  mov cl,al
+00001131  cmp ch,0xf                   ; recovery 0-15
+00001134  jna 0x113b
+00001136  mov ch,0xf
+00001138  jmp short 0x1142
+0000113A  nop
+0000113B  cmp ch,0x0
+0000113E  jnc 0x1142
+00001140  mov ch,0x0
+00001142  mov al,0xf                   ; bits 7-4 = 15 - clocks
+00001144  sub al,ch
+00001146  mov ch,al
+00001148  and cl,0xf
+0000114B  or cl,0x8                    ; bit 3 set
+0000114E  mov al,ch
+00001150  shl al,byte 0x4
+00001153  and al,0xf0
+00001155  or al,cl
+00001157  mov dx,[cs:0x431]            ; chip base 30h/B0h
+0000115C  out dx,al                    ; timing register
+0000115D  pop dx
+0000115E  pop cx
+0000115F  pop bx
+00001160  pop ax
+00001161  ret
+;; ===== IDENTIFY timing and speed switch (1162h) =====
+;; If IDENTIFY word 53 bit 1 is set and word 67 (PIO cycle time without
+;; IORDY) is 180 ns or more, the drive gets its own entry: active 110 ns,
+;; recovery = word 67 - 120 ns. Drives that report less than 180 ns (PIO 3
+;; and 4) keep the table entry. The option byte high nibble 1-4 then replaces
+;; both drives' entries with a fixed class.
+00001162  pusha
+00001163  mov bx,0x1a
+00001166  mov ax,[cs:bx+0x36]          ; word 27 (not used)
+0000116A  test word [cs:bx+0x6a],0x2   ; word 53 bit 1: words 64-70 valid
+00001170  jz 0x1196
+00001172  mov ax,[cs:bx+0x86]          ; word 67
+00001177  cmp ax,0x0
+0000117A  jz 0x1196
+0000117C  cmp ax,0xb4                  ; below 180 ns: keep the table entry
+0000117F  jc 0x1196
+00001181  mov word [cs:0x1cc6],0x6e    ; active 110 ns
+00001188  sub ax,0x78                  ; recovery = word 67 - 120 ns
+0000118B  mov [cs:0x1cc8],ax
+0000118F  mov word [cs:0x1cbe],0x1cc6  ; drive 0 uses this entry
+00001196  mov al,[cs:0x42d]            ; option high nibble
+0000119A  and al,0xf0
+0000119C  cmp al,0x0
+0000119E  jz 0x11d8
+000011A0  cmp al,0x10                  ; 1: slow
+000011A2  jnz 0x11ae
+000011A4  mov word [cs:0x1cbe],0x2720  ; "slow disk" entry
+000011AB  jmp short 0x11d8
+000011AD  nop
+000011AE  cmp al,0x20                  ; 2: medium1
+000011B0  jnz 0x11bc
+000011B2  mov word [cs:0x1cbe],0x272d
+000011B9  jmp short 0x11d8
+000011BB  nop
+000011BC  cmp al,0x30                  ; 3: medium2
+000011BE  jnz 0x11ca
+000011C0  mov word [cs:0x1cbe],0x273d
+000011C7  jmp short 0x11d8
+000011C9  nop
+000011CA  cmp al,0x40                  ; 4: fast
+000011CC  jnz 0x11d8
+000011CE  mov word [cs:0x1cbe],0x274d
+000011D5  jmp short 0x11d8
+000011D7  nop
+000011D8  mov al,[cs:0x421]            ; drive 1 present?
+000011DC  test al,0x20
+000011DE  jz 0x1213
+000011E0  mov bx,0x21a                 ; same for drive 1
+000011E3  mov ax,[cs:bx+0x36]
+000011E7  test word [cs:bx+0x6a],0x2
+000011ED  jz 0x1213
+000011EF  mov ax,[cs:bx+0x86]
+000011F4  cmp ax,0x0
+000011F7  jz 0x1213
+000011F9  cmp ax,0xb4
+000011FC  jc 0x1213
+000011FE  mov word [cs:0x1cca],0x6e
+00001205  sub ax,0x78
+00001208  mov [cs:0x1ccc],ax
+0000120C  mov word [cs:0x1cc0],0x1cca
+00001213  mov al,[cs:0x42d]            ; option high nibble for drive 1
+00001217  and al,0xf0
+00001219  cmp al,0x0
+0000121B  jz 0x1255
+0000121D  cmp al,0x10
+0000121F  jnz 0x122b
+00001221  mov word [cs:0x1cc0],0x2720
+00001228  jmp short 0x1255
+0000122A  nop
+0000122B  cmp al,0x20
+0000122D  jnz 0x1239
+0000122F  mov word [cs:0x1cc0],0x272d
+00001236  jmp short 0x1255
+00001238  nop
+00001239  cmp al,0x30
+0000123B  jnz 0x1247
+0000123D  mov word [cs:0x1cc0],0x273d
+00001244  jmp short 0x1255
+00001246  nop
+00001247  cmp al,0x40
+00001249  jnz 0x1255
+0000124B  mov word [cs:0x1cc0],0x274d
+00001252  jmp short 0x1255
+00001254  nop
+00001255  clc
+00001256  popa
+00001257  ret
+;; ===== Drive table lookup (1258h) =====
+;; DI = IDENTIFY model number (word 27, 001Ah+36h or 021Ah+36h). Compares
+;; 4 bytes of the model at a fixed position with each key (1FEEh-2141h, the
+;; keys are stored byte-swapped as in IDENTIFY data) and sets [1CBCh] to the
+;; matching entry (2142h-274Fh). A few models jump to 19ABh: block mode off for
+;; that drive. No match: "unknown disk name" and the capacity check (1A23h).
+;; The option byte high nibble overrides the result (19D8h).
+00001258  push ax
+00001259  push bx
+0000125A  push cx
+0000125B  push dx
+0000125C  push ds
+0000125D  push es
+0000125E  push di
+0000125F  push si
+00001260  push cs
+00001261  pop ds
+00001262  push cs
+00001263  pop es
+00001264  mov cx,di
+00001266  add di,byte +0x8
+00001269  mov si,0x200a                ; key "LP24" at model character 8
+0000126C  cmpsd
+0000126E  jnz 0x127a
+00001270  mov word [cs:0x1cbc],0x2142  ; 2142h: "Quantum LP240", active 110 ns, recovery 295 ns
+00001277  jmp 0x19ce
+0000127A  mov di,cx
+0000127C  add di,byte +0x2
+0000127F  mov si,0x20c6                ; key "C AH" at model character 2
+00001282  cmpsd
+00001284  jnz 0x1290
+00001286  mov word [cs:0x1cbc],0x24db  ; 24DBh: "WDC AH series, WDC AH260, WDC AH280", active 140 ns, recovery 415 ns
+0000128D  jmp 0x19ce
+00001290  mov di,cx
+00001292  add di,byte +0x2
+00001295  mov si,0x20ca                ; key "C AL" at model character 2
+00001298  cmpsd
+0000129A  jnz 0x12a6
+0000129C  mov word [cs:0x1cbc],0x2502  ; 2502h: "WDC AL series: WDC AL2120, 2170, 1100, 2200", active 140 ns, recovery 415 ns
+000012A3  jmp 0x19ce
+000012A6  mov di,cx
+000012A8  add di,byte +0x8
+000012AB  mov si,0x2012                ; key "LP52" at model character 8
+000012AE  cmpsd
+000012B0  jnz 0x12bc
+000012B2  mov word [cs:0x1cbc],0x2153  ; 2153h: "Quantum LP52", active 175 ns, recovery 385 ns
+000012B9  jmp 0x19ce
+000012BC  mov di,cx
+000012BE  add di,byte +0x8
+000012C1  mov si,0x200e                ; key "LP12" at model character 8
+000012C4  cmpsd
+000012C6  jnz 0x12d2
+000012C8  mov word [cs:0x1cbc],0x2163  ; 2163h: "Quantum LP120", active 110 ns, recovery 315 ns
+000012CF  jmp 0x19ce
+000012D2  mov di,cx
+000012D4  add di,byte +0x4
+000012D7  mov si,0x2016                ; key "AP42" at model character 4
+000012DA  cmpsd
+000012DC  jnz 0x12e8
+000012DE  mov word [cs:0x1cbc],0x2174  ; 2174h: "WD Piranha SP4200", active 110 ns, recovery 285 ns
+000012E5  jmp 0x19ce
+000012E8  mov di,cx
+000012EA  add di,byte +0x6
+000012ED  mov si,0x201a                ; key "2200" at model character 6
+000012F0  cmpsd
+000012F2  jnz 0x12fe
+000012F4  mov word [cs:0x1cbc],0x2189  ; 2189h: "WD Caviar AC2200", active 110 ns, recovery 260 ns
+000012FB  jmp 0x19ce
+000012FE  mov di,cx
+00001300  add di,byte +0x6
+00001303  mov si,0x201e                ; key "2340" at model character 6
+00001306  cmpsd
+00001308  jnz 0x1314
+0000130A  mov word [cs:0x1cbc],0x219d  ; 219Dh: "WD Caviar AC2340", active 110 ns, recovery 235 ns
+00001311  jmp 0x19ce
+00001314  mov di,cx
+00001316  add di,byte +0x6
+00001319  mov si,0x2022                ; key "2120" at model character 6
+0000131C  cmpsd
+0000131E  jnz 0x132a
+00001320  mov word [cs:0x1cbc],0x21b1  ; 21B1h: "WD Caviar AC2120", active 110 ns, recovery 265 ns
+00001327  jmp 0x19ce
+0000132A  mov di,cx
+0000132C  add di,byte +0x6
+0000132F  mov si,0x203e                ; key " 721" at model character 6
+00001332  cmpsd
+00001334  jnz 0x1340
+00001336  mov word [cs:0x1cbc],0x21c5  ; 21C5h: "Maxtor 7213A", active 110 ns, recovery 225 ns
+0000133D  jmp 0x19ce
+00001340  mov di,cx
+00001342  add di,byte +0x1e
+00001345  mov si,0x1fee                ; key "0204" at model character 30
+00001348  cmpsd
+0000134A  jnz 0x1356
+0000134C  mov word [cs:0x1cbc],0x21d5  ; 21D5h: "Conner CP30204", active 110 ns, recovery 225 ns
+00001353  jmp 0x19ce
+00001356  mov di,cx
+00001358  add di,byte +0x1e
+0000135B  mov si,0x1ff2                ; key "0254" at model character 30
+0000135E  cmpsd
+00001360  jnz 0x136c
+00001362  mov word [cs:0x1cbc],0x21e7  ; 21E7h: "Conner CP30254", active 135 ns, recovery 225 ns
+00001369  jmp 0x19ce
+0000136C  mov di,cx
+0000136E  add di,byte +0x1e
+00001371  mov si,0x1ff6                ; key "0104" at model character 30
+00001374  cmpsd
+00001376  jnz 0x1382
+00001378  mov word [cs:0x1cbc],0x21f9  ; 21F9h: "Conner CP30104", active 155 ns, recovery 325 ns
+0000137F  jmp 0x19ce
+00001382  mov di,cx
+00001384  add di,byte +0x1e
+00001387  mov si,0x1ffa                ; key "0174" at model character 30
+0000138A  cmpsd
+0000138C  jnz 0x1398
+0000138E  mov word [cs:0x1cbc],0x220b  ; 220Bh: "Conner CP30174", active 135 ns, recovery 265 ns
+00001395  jmp 0x19ce
+00001398  mov di,cx
+0000139A  add di,byte +0x1e
+0000139D  mov si,0x1ffe                ; key "3544" at model character 30
+000013A0  cmpsd
+000013A2  jnz 0x13ae
+000013A4  mov word [cs:0x1cbc],0x221d  ; 221Dh: "Conner CP3544", active 135 ns, recovery 225 ns
+000013AB  jmp 0x19ce
+000013AE  mov di,cx
+000013B0  add di,byte +0x1e
+000013B3  mov si,0x2002                ; key "104 " at model character 30
+000013B6  cmpsd
+000013B8  jnz 0x13c4
+000013BA  mov word [cs:0x1cbc],0x222e  ; 222Eh: "Conner CP-3104", active 175 ns, recovery 405 ns
+000013C1  jmp 0x19ab                   ; block mode off for this drive
+000013C4  mov di,cx
+000013C6  add di,byte +0x1b
+000013C9  mov si,0x2006                ; bytes "C030" at model byte 27 (odd offset, not 4 consecutive characters)
+000013CC  cmpsd
+000013CE  jnz 0x13da
+000013D0  mov word [cs:0x1cbc],0x2240  ; 2240h: "Conner CP3000", active 175 ns, recovery 375 ns
+000013D7  jmp 0x19ab                   ; block mode off for this drive
+000013DA  mov di,cx
+000013DC  add di,byte +0x2
+000013DF  mov si,0x202e                ; key "351A" at model character 2
+000013E2  cmpsd
+000013E4  jnz 0x13f0
+000013E6  mov word [cs:0x1cbc],0x2251  ; 2251h: "Seagate ST351A", active 175 ns, recovery 355 ns
+000013ED  jmp 0x19ce
+000013F0  mov di,cx
+000013F2  add di,byte +0x2
+000013F5  mov si,0x2032                ; key "1480" at model character 2
+000013F8  cmpsd
+000013FA  jnz 0x1406
+000013FC  mov word [cs:0x1cbc],0x2263  ; 2263h: "Seagate ST1480A", active 175 ns, recovery 295 ns
+00001403  jmp 0x19ce
+00001406  mov di,cx
+00001408  add di,byte +0x2
+0000140B  mov si,0x2036                ; key "3144" at model character 2
+0000140E  cmpsd
+00001410  jnz 0x141c
+00001412  mov word [cs:0x1cbc],0x2276  ; 2276h: "Seagate ST3144A", active 175 ns, recovery 335 ns
+00001419  jmp 0x19ab                   ; block mode off for this drive
+0000141C  mov di,cx
+0000141E  mov si,0x2026                ; key "SD-3" at model character 0
+00001421  cmpsd
+00001423  jnz 0x142f
+00001425  mov word [cs:0x1cbc],0x2289  ; 2289h: "Teac SD340", active 135 ns, recovery 315 ns
+0000142C  jmp 0x19ab                   ; block mode off for this drive
+0000142F  mov di,cx
+00001431  add di,byte +0x8
+00001434  mov si,0x202a                ; key "MK23" at model character 8
+00001437  cmpsd
+00001439  jnz 0x1445
+0000143B  mov word [cs:0x1cbc],0x2297  ; 2297h: "Toshiba MK234", active 175 ns, recovery 355 ns
+00001442  jmp 0x19ab                   ; block mode off for this drive
+00001445  mov di,cx
+00001447  add di,byte +0x1e
+0000144A  mov si,0x2042                ; key "204F" at model character 30
+0000144D  cmpsd
+0000144F  jnz 0x145b
+00001451  mov word [cs:0x1cbc],0x22a8  ; 22A8h: "Conner 3204F", active 145 ns, recovery 295 ns
+00001458  jmp 0x19ce
+0000145B  mov di,cx
+0000145D  add di,byte +0x2
+00001460  mov si,0x2046                ; key "3120" at model character 2
+00001463  cmpsd
+00001465  jnz 0x1471
+00001467  mov word [cs:0x1cbc],0x22b8  ; 22B8h: "Seagate ST3120A", active 175 ns, recovery 335 ns
+0000146E  jmp 0x19ab                   ; block mode off for this drive
+00001471  mov di,cx
+00001473  add di,byte +0x2
+00001476  mov si,0x204a                ; key "3243" at model character 2
+00001479  cmpsd
+0000147B  jnz 0x1487
+0000147D  mov word [cs:0x1cbc],0x22cb  ; 22CBh: "Seagate ST3243A", active 145 ns, recovery 265 ns
+00001484  jmp 0x19ce
+00001487  mov di,cx
+00001489  add di,byte +0x2
+0000148C  mov si,0x204e                ; key "3283" at model character 2
+0000148F  cmpsd
+00001491  jnz 0x149d
+00001493  mov word [cs:0x1cbc],0x22de  ; 22DEh: "Seagate ST3283A", active 145 ns, recovery 275 ns
+0000149A  jmp 0x19ce
+0000149D  mov di,cx
+0000149F  add di,byte +0x2
+000014A2  mov si,0x2052                ; key "3390" at model character 2
+000014A5  cmpsd
+000014A7  jnz 0x14b3
+000014A9  mov word [cs:0x1cbc],0x22f1  ; 22F1h: "Seagate ST3390A", active 145 ns, recovery 275 ns
+000014B0  jmp 0x19ce
+000014B3  mov di,cx
+000014B5  add di,byte +0x2
+000014B8  mov si,0x2056                ; key "3550" at model character 2
+000014BB  cmpsd
+000014BD  jnz 0x14c9
+000014BF  mov word [cs:0x1cbc],0x2304  ; 2304h: "Seagate ST3550A", active 145 ns, recovery 275 ns
+000014C6  jmp 0x19ce
+000014C9  mov di,cx
+000014CB  add di,byte +0x2
+000014CE  mov si,0x205a                ; key "1400" at model character 2
+000014D1  cmpsd
+000014D3  jnz 0x14df
+000014D5  mov word [cs:0x1cbc],0x2317  ; 2317h: "Seagate ST1400A", active 175 ns, recovery 295 ns
+000014DC  jmp 0x19ce
+000014DF  mov di,cx
+000014E1  add di,byte +0x2
+000014E4  mov si,0x205e                ; key "1401" at model character 2
+000014E7  cmpsd
+000014E9  jnz 0x14f5
+000014EB  mov word [cs:0x1cbc],0x232a  ; 232Ah: "Seagate ST1401A", active 175 ns, recovery 295 ns
+000014F2  jmp 0x19ce
+000014F5  mov di,cx
+000014F7  add di,byte +0x2
+000014FA  mov si,0x2062                ; key "3600" at model character 2
+000014FD  cmpsd
+000014FF  jnz 0x150b
+00001501  mov word [cs:0x1cbc],0x233d  ; 233Dh: "Seagate ST3600A", active 135 ns, recovery 265 ns
+00001508  jmp 0x19ce
+0000150B  mov di,cx
+0000150D  add di,byte +0x2
+00001510  mov si,0x2066                ; key "3500" at model character 2
+00001513  cmpsd
+00001515  jnz 0x1521
+00001517  mov word [cs:0x1cbc],0x2350  ; 2350h: "Seagate ST3500A", active 135 ns, recovery 265 ns
+0000151E  jmp 0x19ce
+00001521  mov di,cx
+00001523  add di,byte +0x6
+00001526  mov si,0x206a                ; key " 713" at model character 6
+00001529  cmpsd
+0000152B  jnz 0x1537
+0000152D  mov word [cs:0x1cbc],0x2363  ; 2363h: "Maxtor 7131 AT", active 135 ns, recovery 225 ns
+00001534  jmp 0x19ce
+00001537  mov di,cx
+00001539  add di,byte +0x6
+0000153C  mov si,0x206e                ; key " 734" at model character 6
+0000153F  cmpsd
+00001541  jnz 0x154d
+00001543  mov word [cs:0x1cbc],0x2375  ; 2375h: "Maxtor 7345 AT", active 115 ns, recovery 265 ns
+0000154A  jmp 0x19ce
+0000154D  mov di,cx
+0000154F  add di,byte +0x6
+00001552  mov si,0x2072                ; key " 724" at model character 6
+00001555  cmpsd
+00001557  jnz 0x1563
+00001559  mov word [cs:0x1cbc],0x2387  ; 2387h: "Maxtor 7245 AT", active 135 ns, recovery 265 ns
+00001560  jmp 0x19ce
+00001563  mov di,cx
+00001565  add di,byte +0x6
+00001568  mov si,0x2076                ; key " 340" at model character 6
+0000156B  cmpsd
+0000156D  jnz 0x1579
+0000156F  mov word [cs:0x1cbc],0x2399  ; 2399h: "Maxtor 340 AT", active 135 ns, recovery 265 ns
+00001576  jmp 0x19ce
+00001579  mov di,cx
+0000157B  add di,byte +0x6
+0000157E  mov si,0x207a                ; key "160 " at model character 6
+00001581  cmpsd
+00001583  jnz 0x158f
+00001585  mov word [cs:0x1cbc],0x23aa  ; 23AAh: "WD AC160", active 135 ns, recovery 285 ns
+0000158C  jmp 0x19ce
+0000158F  mov di,cx
+00001591  add di,byte +0x6
+00001594  mov si,0x207e                ; key "1170" at model character 6
+00001597  cmpsd
+00001599  jnz 0x15a5
+0000159B  mov word [cs:0x1cbc],0x23b6  ; 23B6h: "WD AC1170", active 135 ns, recovery 235 ns
+000015A2  jmp 0x19ce
+000015A5  mov di,cx
+000015A7  add di,byte +0x6
+000015AA  mov si,0x2082                ; key "1210" at model character 6
+000015AD  cmpsd
+000015AF  jnz 0x15bb
+000015B1  mov word [cs:0x1cbc],0x23c3  ; 23C3h: "WD AC1210", active 110 ns, recovery 220 ns
+000015B8  jmp 0x19ce
+000015BB  mov di,cx
+000015BD  add di,byte +0x6
+000015C0  mov si,0x2086                ; key "2420" at model character 6
+000015C3  cmpsd
+000015C5  jnz 0x15d1
+000015C7  mov word [cs:0x1cbc],0x23d0  ; 23D0h: "WD AC2420", active 135 ns, recovery 245 ns
+000015CE  jmp 0x19ce
+000015D1  mov di,cx
+000015D3  add di,byte +0x6
+000015D6  mov si,0x208a                ; key "140 " at model character 6
+000015D9  cmpsd
+000015DB  jnz 0x15e7
+000015DD  mov word [cs:0x1cbc],0x23dd  ; 23DDh: "WD Caviar 140", active 175 ns, recovery 355 ns
+000015E4  jmp 0x19ce
+000015E7  mov di,cx
+000015E9  add di,byte +0x6
+000015EC  mov si,0x208e                ; key "280 " at model character 6
+000015EF  cmpsd
+000015F1  jnz 0x15fd
+000015F3  mov word [cs:0x1cbc],0x23ee  ; 23EEh: "WD Caviar 280", active 175 ns, recovery 355 ns
+000015FA  jmp 0x19ce
+000015FD  mov di,cx
+000015FF  add di,byte +0x8
+00001602  mov si,0x2092                ; key "LP10" at model character 8
+00001605  cmpsd
+00001607  jnz 0x1613
+00001609  mov word [cs:0x1cbc],0x23ff  ; 23FFh: "Quantum LP105", active 175 ns, recovery 375 ns
+00001610  jmp 0x19ce
+00001613  mov di,cx
+00001615  add di,byte +0x8
+00001618  mov si,0x2096                ; key "LP52" at model character 8
+0000161B  cmpsd
+0000161D  jnz 0x1629
+0000161F  mov word [cs:0x1cbc],0x2410  ; 2410h: "Quantum LP525", active 110 ns, recovery 295 ns
+00001626  jmp 0x19ce
+00001629  mov di,cx
+0000162B  add di,byte +0xa
+0000162E  mov si,0x209a                ; key "S42 " at model character 10
+00001631  cmpsd
+00001633  jnz 0x163f
+00001635  mov word [cs:0x1cbc],0x2421  ; 2421h: "Quantum ELS42", active 175 ns, recovery 385 ns
+0000163C  jmp 0x19ce
+0000163F  mov di,cx
+00001641  add di,byte +0xa
+00001644  mov si,0x209e                ; key "S85 " at model character 10
+00001647  cmpsd
+00001649  jnz 0x1655
+0000164B  mov word [cs:0x1cbc],0x2432  ; 2432h: "Quantum ELS85", active 175 ns, recovery 385 ns
+00001652  jmp 0x19ce
+00001655  mov di,cx
+00001657  add di,byte +0xa
+0000165A  mov si,0x20a2                ; key "S127" at model character 10
+0000165D  cmpsd
+0000165F  jnz 0x166b
+00001661  mov word [cs:0x1cbc],0x2443  ; 2443h: "Quantum ELS127", active 175 ns, recovery 385 ns
+00001668  jmp 0x19ce
+0000166B  mov di,cx
+0000166D  add di,byte +0xa
+00001670  mov si,0x20a6                ; key "S170" at model character 10
+00001673  cmpsd
+00001675  jnz 0x1681
+00001677  mov word [cs:0x1cbc],0x2455  ; 2455h: "Quantum ELS170", active 175 ns, recovery 385 ns
+0000167E  jmp 0x19ce
+00001681  mov di,cx
+00001683  add di,byte +0x8
+00001686  mov si,0x20aa                ; key "EZ24" at model character 8
+00001689  cmpsd
+0000168B  jnz 0x1697
+0000168D  mov word [cs:0x1cbc],0x2467  ; 2467h: "Quantum EZ240", active 135 ns, recovery 295 ns
+00001694  jmp 0x19ce
+00001697  mov di,cx
+00001699  add di,byte +0x8
+0000169C  mov si,0x20ae                ; key "EZ12" at model character 8
+0000169F  cmpsd
+000016A1  jnz 0x16ad
+000016A3  mov word [cs:0x1cbc],0x2478  ; 2478h: "Quantum EZ127", active 175 ns, recovery 385 ns
+000016AA  jmp 0x19ce
+000016AD  mov di,cx
+000016AF  add di,byte +0x8
+000016B2  mov si,0x20b2                ; key "EZ85" at model character 8
+000016B5  cmpsd
+000016B7  jnz 0x16c3
+000016B9  mov word [cs:0x1cbc],0x2489  ; 2489h: "Quantum EZ85", active 175 ns, recovery 385 ns
+000016C0  jmp 0x19ce
+000016C3  mov di,cx
+000016C5  add di,byte +0x8
+000016C8  mov si,0x20b6                ; key "EZ42" at model character 8
+000016CB  cmpsd
+000016CD  jnz 0x16d9
+000016CF  mov word [cs:0x1cbc],0x2499  ; 2499h: "Quantum EZ42", active 175 ns, recovery 385 ns
+000016D6  jmp 0x19ab                   ; block mode off for this drive
+000016D9  mov di,cx
+000016DB  add di,byte +0x1b
+000016DE  mov si,0x20ba                ; bytes "C036" at model byte 27 (odd offset, not 4 consecutive characters)
+000016E1  cmpsd
+000016E3  jnz 0x16ef
+000016E5  mov word [cs:0x1cbc],0x24a9  ; 24A9h: "Conner CP30064", active 155 ns, recovery 325 ns
+000016EC  jmp 0x19ce
+000016EF  mov di,cx
+000016F1  add di,byte +0x1b
+000016F4  mov si,0x20be                ; bytes "C038" at model byte 27 (odd offset, not 4 consecutive characters)
+000016F7  cmpsd
+000016F9  jnz 0x1705
+000016FB  mov word [cs:0x1cbc],0x24bb  ; 24BBh: "Conner CP30084", active 155 ns, recovery 325 ns
+00001702  jmp 0x19ce
+00001705  mov di,cx
+00001707  add di,byte +0x6
+0000170A  mov si,0x20c2                ; key "2250" at model character 6
+0000170D  cmpsd
+0000170F  jnz 0x171b
+00001711  mov word [cs:0x1cbc],0x24cd  ; 24CDh: "WDC AC2250", active 110 ns, recovery 255 ns
+00001718  jmp 0x19ce
+0000171B  mov di,cx
+0000171D  add di,byte +0x4
+00001720  mov si,0x20ce                ; key "CU14" at model character 4
+00001723  cmpsd
+00001725  jnz 0x1731
+00001727  mov word [cs:0x1cbc],0x2531  ; 2531h: "WDC CU140", active 140 ns, recovery 415 ns
+0000172E  jmp 0x19ce
+00001731  mov di,cx
+00001733  add di,byte +0x6
+00001736  mov si,0x20d2                ; key "2170" at model character 6
+00001739  cmpsd
+0000173B  jnz 0x1747
+0000173D  mov word [cs:0x1cbc],0x253e  ; 253Eh: "WDC AC2170", active 130 ns, recovery 275 ns
+00001744  jmp 0x19ce
+00001747  mov di,cx
+00001749  add di,byte +0x6
+0000174C  mov si,0x20d6                ; key "1270" at model character 6
+0000174F  cmpsd
+00001751  jnz 0x175d
+00001753  mov word [cs:0x1cbc],0x254c  ; 254Ch: "WDC AC1270", active 130 ns, recovery 275 ns
+0000175A  jmp 0x19ce
+0000175D  mov di,cx
+0000175F  add di,byte +0x6
+00001762  mov si,0x20da                ; key "2540" at model character 6
+00001765  cmpsd
+00001767  jnz 0x1773
+00001769  mov word [cs:0x1cbc],0x255a  ; 255Ah: "WDC AC2540", active 130 ns, recovery 275 ns
+00001770  jmp 0x19ce
+00001773  mov di,cx
+00001775  add di,byte +0x1e
+00001778  mov si,0x20de                ; key "0340" at model character 30
+0000177B  cmpsd
+0000177D  jnz 0x1789
+0000177F  mov word [cs:0x1cbc],0x2568  ; 2568h: "Conner CP30340", active 110 ns, recovery 235 ns
+00001786  jmp 0x19ce
+00001789  mov di,cx
+0000178B  add di,byte +0x1e
+0000178E  mov si,0x20e2                ; key "3054" at model character 30
+00001791  cmpsd
+00001793  jnz 0x179f
+00001795  mov word [cs:0x1cbc],0x257a  ; 257Ah: "Conner CP30544", active 135 ns, recovery 255 ns
+0000179C  jmp 0x19ce
+0000179F  mov di,cx
+000017A1  add di,byte +0xc
+000017A4  mov si,0x20e6                ; key "213A" at model character 12
+000017A7  cmpsd
+000017A9  jnz 0x17b5
+000017AB  mov word [cs:0x1cbc],0x258c  ; 258Ch: "MAXTOR LXT-213A", active 175 ns, recovery 320 ns
+000017B2  jmp 0x19ce
+000017B5  mov di,cx
+000017B7  add di,byte +0xc
+000017BA  mov si,0x20ea                ; key "340A" at model character 12
+000017BD  cmpsd
+000017BF  jnz 0x17cb
+000017C1  mov word [cs:0x1cbc],0x259f  ; 259Fh: "MAXTOR LXT-340A", active 145 ns, recovery 240 ns
+000017C8  jmp 0x19ce
+000017CB  mov di,cx
+000017CD  add di,byte +0x6
+000017D0  mov si,0x20ee                ; key " 712" at model character 6
+000017D3  cmpsd
+000017D5  jnz 0x17e1
+000017D7  mov word [cs:0x1cbc],0x25b2  ; 25B2h: "Maxtor 7120 AT", active 180 ns, recovery 290 ns
+000017DE  jmp 0x19ce
+000017E1  mov di,cx
+000017E3  add di,byte +0x6
+000017E6  mov si,0x20f2                ; key " 717" at model character 6
+000017E9  cmpsd
+000017EB  jnz 0x17f7
+000017ED  mov word [cs:0x1cbc],0x25c4  ; 25C4h: "Maxtor 7170 AT", active 135 ns, recovery 240 ns
+000017F4  jmp 0x19ce
+000017F7  mov di,cx
+000017F9  add di,byte +0xc
+000017FC  mov si,0x20f6                ; key "540." at model character 12
+000017FF  cmpsd
+00001801  jnz 0x180d
+00001803  mov word [cs:0x1cbc],0x25d6  ; 25D6h: " MAXTOR MXT-540", active 110 ns, recovery 205 ns
+0000180A  jmp 0x19ce
+0000180D  mov di,cx
+0000180F  add di,byte +0x8
+00001812  mov si,0x20fa                ; key "LP11" at model character 8
+00001815  cmpsd
+00001817  jnz 0x1823
+00001819  mov word [cs:0x1cbc],0x25e9  ; 25E9h: "QUANTUM LP110A", active 180 ns, recovery 290 ns
+00001820  jmp 0x19ce
+00001823  mov di,cx
+00001825  add di,byte +0x8
+00001828  mov si,0x20fe                ; key "GO12" at model character 8
+0000182B  cmpsd
+0000182D  jnz 0x1839
+0000182F  mov word [cs:0x1cbc],0x25fb  ; 25FBh: "QUANTUM GO120", active 150 ns, recovery 275 ns
+00001836  jmp 0x19ce
+00001839  mov di,cx
+0000183B  add di,byte +0xc
+0000183E  mov si,0x2102                ; key "245A" at model character 12
+00001841  cmpsd
+00001843  jnz 0x184f
+00001845  mov word [cs:0x1cbc],0x260c  ; 260Ch: "MAXTOR LXT-245A", active 175 ns, recovery 320 ns
+0000184C  jmp 0x19ce
+0000184F  mov di,cx
+00001851  add di,byte +0x2
+00001854  mov si,0x2106                ; key "3290" at model character 2
+00001857  cmpsd
+00001859  jnz 0x1865
+0000185B  mov word [cs:0x1cbc],0x261f  ; 261Fh: "ST3290A", active 175 ns, recovery 295 ns
+00001862  jmp 0x19ce
+00001865  mov di,cx
+00001867  add di,byte +0x2
+0000186A  mov si,0x210a                ; key "3385" at model character 2
+0000186D  cmpsd
+0000186F  jnz 0x187b
+00001871  mov word [cs:0x1cbc],0x262a  ; 262Ah: "ST3385A", active 180 ns, recovery 310 ns
+00001878  jmp 0x19ce
+0000187B  mov di,cx
+0000187D  add di,byte +0x2
+00001880  mov si,0x210e                ; key "3655" at model character 2
+00001883  cmpsd
+00001885  jnz 0x1891
+00001887  mov word [cs:0x1cbc],0x2635  ; 2635h: "ST3655A", active 180 ns, recovery 310 ns
+0000188E  jmp 0x19ce
+00001891  mov di,cx
+00001893  add di,byte +0x2
+00001896  mov si,0x2112                ; key "9100" at model character 2
+00001899  cmpsd
+0000189B  jnz 0x18a7
+0000189D  mov word [cs:0x1cbc],0x2640  ; 2640h: "ST9100A", active 175 ns, recovery 270 ns
+000018A4  jmp 0x19ce
+000018A7  mov di,cx
+000018A9  add di,byte +0x2
+000018AC  mov si,0x2116                ; key "9145" at model character 2
+000018AF  cmpsd
+000018B1  jnz 0x18bd
+000018B3  mov word [cs:0x1cbc],0x264b  ; 264Bh: "ST9145A", active 175 ns, recovery 270 ns
+000018BA  jmp 0x19ce
+000018BD  mov di,cx
+000018BF  add di,byte +0x2
+000018C2  mov si,0x211a                ; key "9190" at model character 2
+000018C5  cmpsd
+000018C7  jnz 0x18d3
+000018C9  mov word [cs:0x1cbc],0x2656  ; 2656h: "ST9190AG", active 175 ns, recovery 270 ns
+000018D0  jmp 0x19ce
+000018D3  mov di,cx
+000018D5  add di,byte +0x2
+000018D8  mov si,0x211e                ; key "9235" at model character 2
+000018DB  cmpsd
+000018DD  jnz 0x18e9
+000018DF  mov word [cs:0x1cbc],0x2662  ; 2662h: "ST9235A", active 175 ns, recovery 270 ns
+000018E6  jmp 0x19ce
+000018E9  mov di,cx
+000018EB  add di,byte +0x2
+000018EE  mov si,0x2122                ; key "3195" at model character 2
+000018F1  cmpsd
+000018F3  jnz 0x18ff
+000018F5  mov word [cs:0x1cbc],0x266d  ; 266Dh: "ST3195A", active 175 ns, recovery 270 ns
+000018FC  jmp 0x19ce
+000018FF  mov di,cx
+00001901  add di,byte +0x18
+00001904  mov si,0x2126                ; key "R311" at model character 24
+00001907  cmpsd
+00001909  jnz 0x1915
+0000190B  mov word [cs:0x1cbc],0x2678  ; 2678h: "ALPS ELECTRIC Co.,LTD, DR311C", active 175 ns, recovery 290 ns
+00001912  jmp 0x19ce
+00001915  mov di,cx
+00001917  add di,byte +0x0
+0000191A  mov si,0x212a                ; key "M262" at model character 0
+0000191D  cmpsd
+0000191F  jnz 0x192b
+00001921  mov word [cs:0x1cbc],0x2699  ; 2699h: "M262XT-0Ah", active 175 ns, recovery 215 ns
+00001928  jmp 0x19ce
+0000192B  mov di,cx
+0000192D  add di,byte +0x4
+00001930  mov si,0x212e                ; key "2235" at model character 4
+00001933  cmpsd
+00001935  jnz 0x1941
+00001937  mov word [cs:0x1cbc],0x26a7  ; 26A7h: "HP C2235A", active 175 ns, recovery 300 ns
+0000193E  jmp 0x19ce
+00001941  mov di,cx
+00001943  add di,byte +0x4
+00001946  mov si,0x2132                ; key "3-A2" at model character 4
+00001949  cmpsd
+0000194B  jnz 0x1957
+0000194D  mov word [cs:0x1cbc],0x26b4  ; 26B4h: "H3133-A2", active 145 ns, recovery 245 ns
+00001954  jmp short 0x19ce
+00001956  nop
+00001957  mov di,cx
+00001959  add di,byte +0x1e
+0000195C  mov si,0x2136                ; key "3062" at model character 30
+0000195F  cmpsd
+00001961  jnz 0x196d
+00001963  mov word [cs:0x1cbc],0x26c0  ; 26C0h: "Samsung Electronics 120MB SHD-3062A", active 150 ns, recovery 270 ns
+0000196A  jmp short 0x19ce
+0000196C  nop
+0000196D  mov di,cx
+0000196F  add di,byte +0x1e
+00001972  mov si,0x213a                ; key "0344" at model character 30
+00001975  cmpsd
+00001977  jnz 0x1983
+00001979  mov word [cs:0x1cbc],0x26e7  ; 26E7h: "Conner CFG340A", active 110 ns, recovery 255 ns
+00001980  jmp short 0x19ce
+00001982  nop
+00001983  mov di,cx
+00001985  add di,byte +0x1e
+00001988  mov si,0x213e                ; key "340A" at model character 30
+0000198B  cmpsd
+0000198D  jnz 0x1999
+0000198F  mov word [cs:0x1cbc],0x26f9  ; 26F9h: "Conner CFA340A", active 110 ns, recovery 235 ns
+00001996  jmp short 0x19ce
+00001998  nop
+00001999  or byte [cs:0x421],0x80      ; no match: [421h] bit 7
+0000199F  mov word [cs:0x1cbc],0x270b  ; "unknown disk name" entry
+000019A6  call 0x1a23                  ; capacity check (1A23h): carry = too small for this make
+000019A9  jnc 0x19ce
+;; block mode off for this drive (CX = 0050h: drive 0)
+000019AB  cmp cx,byte +0x50
+000019AE  jz 0x19bf
+000019B0  and byte [cs:0x421],0xfd
+000019B6  mov byte [cs:0x278],0x0
+000019BC  jmp short 0x19d8
+000019BE  nop
+000019BF  and byte [cs:0x421],0xfe
+000019C5  mov byte [cs:0x78],0x0
+000019CB  jmp short 0x19d8
+000019CD  nop
+000019CE  mov al,[cs:0x42d]            ; option low nibble 2: block mode off
+000019D2  and al,0xf
+000019D4  cmp al,0x2
+000019D6  jz 0x19ab
+000019D8  mov al,[cs:0x42d]            ; option high nibble: fixed class
+000019DC  and al,0xf0
+000019DE  cmp al,0x0
+000019E0  jz 0x1a1a
+000019E2  cmp al,0x10
+000019E4  jnz 0x19f0
+000019E6  mov word [cs:0x1cbc],0x2720  ; slow
+000019ED  jmp short 0x1a1a
+000019EF  nop
+000019F0  cmp al,0x20
+000019F2  jnz 0x19fe
+000019F4  mov word [cs:0x1cbc],0x272d  ; medium1
+000019FB  jmp short 0x1a1a
+000019FD  nop
+000019FE  cmp al,0x30
+00001A00  jnz 0x1a0c
+00001A02  mov word [cs:0x1cbc],0x273d  ; medium2
+00001A09  jmp short 0x1a1a
+00001A0B  nop
+00001A0C  cmp al,0x40
+00001A0E  jnz 0x1a1a
+00001A10  mov word [cs:0x1cbc],0x274d  ; fast
+00001A17  jmp short 0x1a1a
+00001A19  nop
+00001A1A  pop si
+00001A1B  pop di
+00001A1C  pop es
+00001A1D  pop ds
+00001A1E  pop dx
+00001A1F  pop cx
+00001A20  pop bx
+00001A21  pop ax
+00001A22  ret
+;; ===== Capacity check (1A23h) =====
+;; Capacity in MB = cylinders x heads x sectors / 2048 (IDENTIFY words 1, 3,
+;; 6). Under 90 MB: the "unknown" entry. Then, unless option low nibble 1,
+;; carry (block mode off) if below a minimum by make: Ma/MA/WD/QU 80 MB,
+;; Co/ST/st 115 MB, others 155 MB.
+00001A23  push ax
+00001A24  push bx
+00001A25  push cx
+00001A26  push dx
+00001A27  push si
+00001A28  mov si,cx
+00001A2A  push si
+00001A2B  sub si,byte +0x36
+00001A2E  mov ax,[cs:si+0xc]           ; word 6 sectors x word 3 heads
+00001A32  mov bx,[cs:si+0x6]
+00001A36  mul bx
+00001A38  mov bx,[cs:si+0x2]
+00001A3C  mul bx                       ; x word 1 cylinders
+00001A3E  shr ax,byte 0xb              ; / 2048 = MB
+00001A41  shl dx,byte 0x5
+00001A44  and dx,byte -0x20
+00001A47  or ax,dx
+00001A49  mov [cs:0x42e],ax
+00001A4D  pop si
+00001A4E  cmp ax,0x5a                  ; under 90 MB?
+00001A51  jnc 0x1a5a
+00001A53  mov word [cs:0x1cbc],0x270b  ; "unknown disk name" entry
+00001A5A  mov al,[cs:0x42d]
+00001A5E  and al,0xf
+00001A60  cmp al,0x1                   ; option 1: skip the make check
+00001A62  jz 0x1aa5
+00001A64  mov ax,[cs:si]               ; first two model characters (byte-swapped)
+00001A67  mov bx,0x50                  ; 80 MB
+00001A6A  cmp ax,0x4d61                ; "Ma"
+00001A6D  jz 0x1a96
+00001A6F  cmp ax,0x4d41                ; "MA"
+00001A72  jz 0x1a96
+00001A74  cmp ax,0x5744                ; "WD"
+00001A77  jz 0x1a96
+00001A79  cmp ax,0x5155                ; "QU"
+00001A7C  jz 0x1a96
+00001A7E  mov bx,0x73                  ; 115 MB
+00001A81  cmp ax,0x436f                ; "Co"
+00001A84  jz 0x1a96
+00001A86  mov bx,0x73
+00001A89  cmp ax,0x5354                ; "ST"
+00001A8C  jz 0x1a96
+00001A8E  cmp ax,0x7374                ; "st"
+00001A91  jz 0x1a96
+00001A93  mov bx,0x9b                  ; others: 155 MB
+00001A96  mov ax,[cs:0x42e]
+00001A9A  cmp ax,bx                    ; capacity below the minimum?
+00001A9C  jnc 0x1aa5
+00001A9E  pop si
+00001A9F  pop dx
+00001AA0  pop cx
+00001AA1  pop bx
+00001AA2  pop ax
+00001AA3  stc                          ; carry: block mode off
+00001AA4  ret
+00001AA5  pop si
+00001AA6  pop dx
+00001AA7  pop cx
+00001AA8  pop bx
+00001AA9  pop ax
+00001AAA  clc
+00001AAB  ret
+;; ===== Chip check (1AACh) =====
+;; Config register at 31h, else B1h: upper nibble C0h. The timing register
+;; port follows config bit 1 (B0h set, 30h clear), not the config port that
+;; answered. Writes 19h to it, reads it back, restores the old value, and the
+;; read must be 19h. Carry = not found.
+00001AAC  mov dx,0x31                  ; config register 31h
+00001AAF  in al,dx
+00001AB0  mov [cs:0x430],al
+00001AB4  and al,0xf0
+00001AB6  cmp al,0xc0                  ; C0h: QD6500
+00001AB8  jz 0x1aca
+00001ABA  mov dx,0xb1                  ; config register B1h
+00001ABD  in al,dx
+00001ABE  mov [cs:0x430],al
+00001AC2  and al,0xf0
+00001AC4  cmp al,0xc0                  ; C0h: QD6500
+00001AC6  jz 0x1b02
+00001AC8  stc                          ; not found
+00001AC9  ret
+00001ACA  test byte [cs:0x430],0x2     ; bit 1: timing register at B0h or 30h
+00001AD0  jz 0x1ad8
+00001AD2  mov dx,0xb0
+00001AD5  jmp short 0x1adb
+00001AD7  nop
+00001AD8  mov dx,0x30
+00001ADB  in al,dx                     ; timing register: save the old value
+00001ADC  mov [cs:0x43d],al
+00001AE0  mov al,0x19                  ; write 19h
+00001AE2  out dx,al
+00001AE3  mov ah,al
+00001AE5  jmp short 0x1ae7
+00001AE7  jmp short 0x1ae9
+00001AE9  jmp short 0x1aeb
+00001AEB  in al,dx                     ; read back
+00001AEC  jmp short 0x1aee
+00001AEE  jmp short 0x1af0
+00001AF0  jmp short 0x1af2
+00001AF2  mov bh,al
+00001AF4  mov al,[cs:0x43d]
+00001AF8  out dx,al                    ; restore the old value
+00001AF9  mov al,bh
+00001AFB  cmp al,ah                    ; 19h read back?
+00001AFD  jnz 0x1aba                   ; no: try B1h
+00001AFF  jmp short 0x1b3a
+00001B01  nop
+00001B02  test byte [cs:0x430],0x2     ; found at B1h: same echo test
+00001B08  jz 0x1b10
+00001B0A  mov dx,0xb0
+00001B0D  jmp short 0x1b13
+00001B0F  nop
+00001B10  mov dx,0x30
+00001B13  in al,dx                     ; timing register
+00001B14  mov [cs:0x43d],al
+00001B18  mov al,0x19                  ; write 19h
+00001B1A  out dx,al
+00001B1B  mov ah,al
+00001B1D  jmp short 0x1b1f
+00001B1F  jmp short 0x1b21
+00001B21  jmp short 0x1b23
+00001B23  in al,dx
+00001B24  jmp short 0x1b26
+00001B26  jmp short 0x1b28
+00001B28  jmp short 0x1b2a
+00001B2A  mov bh,al
+00001B2C  mov al,[cs:0x43d]
+00001B30  out dx,al                    ; restore
+00001B31  mov al,bh
+00001B33  cmp al,ah
+00001B35  jnz 0x1ac8                   ; no echo: not found
+00001B37  jmp short 0x1b3a
+00001B39  nop
+00001B3A  clc
+00001B3B  ret
+;; ===== VL-bus clock measurement (1B3Ch) =====
+;; Sets the timing register to 08h (slowest: 26 clocks per cycle with config
+;; bit 2 clear, 24 with it set), times 400 word reads of 1F0h with PIT
+;; channel 0, takes off the PIT read overhead, and computes the clock period:
+;; ticks x 838.1 ns / (400 x clocks per cycle). Rounded to 20, 25, 30 or
+;; 40 ns (50, 40, 33, 25 MHz). Restores the timing register's old value.
+00001B3C  mov dx,[cs:0x431]            ; chip base
+00001B41  mov al,0x8                   ; timing 08h
+00001B43  out dx,al
+00001B44  push cs
+00001B45  pop es
+00001B46  mov di,0x1cce                ; buffer 1CCEh (800 bytes)
+00001B49  mov dx,[cs:0x433]            ; data port 1F0h, no command pending
+00001B4E  mov cx,0x190                 ; 400 words
+00001B51  call 0x1bb0                  ; start PIT channel 0 (1BB0h)
+00001B54  cld
+00001B55  rep insw                     ; 400 word reads
+00001B57  call 0x1c07                  ; read PIT channel 0 (1C07h)
+00001B5A  mov ax,[cs:0x437]            ; ticks - overhead
+00001B5E  sub ax,[cs:0x439]
+00001B63  mov bx,0x20bd                ; x 8381 (PIT tick in 0.1 ns)
+00001B66  mul bx
+00001B68  test byte [cs:0x430],0x4     ; config bit 2: VL-bus 33 MHz or less
+00001B6E  jnz 0x1b76
+00001B70  mov bx,0xcb20                ; clear: / 52000 (400 x 26 clocks x 10 / 2)
+00001B73  jmp short 0x1b79
+00001B75  nop
+00001B76  mov bx,0xbb80                ; set: / 48000 (400 x 24 clocks x 10 / 2)
+00001B79  div bx
+00001B7B  mov bl,0x2                   ; / 2
+00001B7D  div bl
+00001B7F  xor ah,ah
+00001B81  mov [cs:0x43b],ax            ; period in ns
+00001B85  mov bl,0x14                  ; up to 24 ns: 20 (50 MHz)
+00001B87  cmp al,0x18
+00001B89  jna 0x1b9f
+00001B8B  mov bl,0x19                  ; up to 28 ns: 25 (40 MHz)
+00001B8D  cmp al,0x1c
+00001B8F  jna 0x1b9f
+00001B91  mov bl,0x1e                  ; up to 38 ns: 30 (33 MHz)
+00001B93  cmp al,0x26
+00001B95  jna 0x1b9f
+00001B97  mov bl,0x28                  ; up to 46 ns: 40 (25 MHz)
+00001B99  cmp al,0x2e
+00001B9B  jna 0x1b9f
+00001B9D  mov bl,0x28                  ; above: 40
+00001B9F  mov al,bl
+00001BA1  mov [cs:0x43b],ax            ; [43Bh] = period
+00001BA5  mov al,[cs:0x43d]            ; restore the timing register
+00001BA9  mov dx,[cs:0x431]
+00001BAE  out dx,al
+00001BAF  ret
+;; ===== Start PIT channel 0 (1BB0h) =====
+;; Keeps the caller's IF, programs channel 0 to mode 2 count 0 twice, and
+;; returns with interrupts off (by IRET to a frame with IF clear).
+00001BB0  push ax
+00001BB1  pushf
+00001BB2  pop ax
+00001BB3  mov [cs:0x435],ah            ; save the flags high byte (IF)
+00001BB8  and ah,0xfd
+00001BBB  push ax
+00001BBC  sti
+00001BBD  mov al,0x34                  ; PIT channel 0, mode 2, lo/hi
+00001BBF  out 0x43,al
+00001BC1  jmp short 0x1bc3
+00001BC3  jmp short 0x1bc5
+00001BC5  jmp short 0x1bc7
+00001BC7  sub al,al
+00001BC9  out 0x40,al                  ; count 0000h
+00001BCB  jmp short 0x1bcd
+00001BCD  jmp short 0x1bcf
+00001BCF  jmp short 0x1bd1
+00001BD1  out 0x40,al
+00001BD3  jmp short 0x1bd5
+00001BD5  jmp short 0x1bd7
+00001BD7  jmp short 0x1bd9
+00001BD9  jmp short 0x1bdb
+00001BDB  jmp short 0x1bdd
+00001BDD  jmp short 0x1bdf
+00001BDF  jmp short 0x1be1
+00001BE1  jmp short 0x1be3
+00001BE3  jmp short 0x1be5
+00001BE5  jmp short 0x1be7
+00001BE7  cli
+00001BE8  mov al,0x34                  ; again
+00001BEA  out 0x43,al
+00001BEC  jmp short 0x1bee
+00001BEE  jmp short 0x1bf0
+00001BF0  jmp short 0x1bf2
+00001BF2  sub al,al
+00001BF4  out 0x40,al
+00001BF6  jmp short 0x1bf8
+00001BF8  jmp short 0x1bfa
+00001BFA  jmp short 0x1bfc
+00001BFC  out 0x40,al
+00001BFE  jmp short 0x1c01
+00001C00  iret
+00001C01  push cs                      ; IRET to the same place: flags with IF clear
+00001C02  call 0x1c00
+00001C05  pop ax
+00001C06  ret
+;; ===== Read PIT channel 0 (1C07h) =====
+;; Latches the count, reads the timer IRQ pending bit (IRR bit 0), then
+;; measures the cost of a restart plus read 16 times and averages it.
+00001C07  push ax
+00001C08  push cx
+00001C09  pushf
+00001C0A  mov al,0x0                   ; latch channel 0
+00001C0C  out 0x43,al
+00001C0E  mov al,0xa                   ; OCW3: read IRR
+00001C10  out 0x20,al
+00001C12  jmp short 0x1c14
+00001C14  jmp short 0x1c16
+00001C16  jmp short 0x1c18
+00001C18  in al,0x20
+00001C1A  and al,0x1                   ; IRQ 0 pending (not used further)
+00001C1C  mov [cs:0x436],al
+00001C20  sti
+00001C21  in al,0x40                   ; count low
+00001C23  jmp short 0x1c25
+00001C25  jmp short 0x1c27
+00001C27  jmp short 0x1c29
+00001C29  mov ah,al
+00001C2B  in al,0x40                   ; count high
+00001C2D  xchg al,ah
+00001C2F  neg ax                       ; elapsed ticks
+00001C31  mov [cs:0x437],ax
+00001C35  mov word [cs:0x439],0x0
+00001C3C  mov cx,0x10                  ; 16 times
+00001C3F  cli
+00001C40  call 0x1c6f                  ; restart (1C6Fh)
+00001C43  call 0x1c90                  ; read (1C90h)
+00001C46  loop 0x1c40
+00001C48  sti
+00001C49  add word [cs:0x439],byte +0x8  ; average, rounded
+00001C4F  mov cl,0x4
+00001C51  shr word [cs:0x439],cl
+00001C56  pop ax
+00001C57  mov ch,[cs:0x435]            ; restore the caller's IF
+00001C5C  and ch,0x2
+00001C5F  and ah,0xfd
+00001C62  or ah,ch
+00001C64  push ax
+00001C65  jmp short 0x1c68
+00001C67  iret
+00001C68  push cs
+00001C69  call 0x1c67
+00001C6C  pop cx
+00001C6D  pop ax
+00001C6E  ret
+;; Restart PIT channel 0 (1C6Fh)
+00001C6F  push ax
+00001C70  pushf
+00001C71  mov al,0x34
+00001C73  out 0x43,al
+00001C75  jmp short 0x1c77
+00001C77  jmp short 0x1c79
+00001C79  jmp short 0x1c7b
+00001C7B  sub al,al
+00001C7D  out 0x40,al
+00001C7F  jmp short 0x1c81
+00001C81  jmp short 0x1c83
+00001C83  jmp short 0x1c85
+00001C85  out 0x40,al
+00001C87  jmp short 0x1c8a
+00001C89  iret
+00001C8A  push cs
+00001C8B  call 0x1c89
+00001C8E  pop ax
+00001C8F  ret
+;; Latch and read PIT channel 0, add the elapsed count to [439h] (1C90h)
+00001C90  push ax
+00001C91  push cx
+00001C92  pushf
+00001C93  mov al,0x0
+00001C95  out 0x43,al
+00001C97  jmp short 0x1c99
+00001C99  jmp short 0x1c9b
+00001C9B  jmp short 0x1c9d
+00001C9D  in al,0x40
+00001C9F  jmp short 0x1ca1
+00001CA1  jmp short 0x1ca3
+00001CA3  jmp short 0x1ca5
+00001CA5  mov ah,al
+00001CA7  in al,0x40
+00001CA9  xchg al,ah
+00001CAB  neg ax
+00001CAD  add [cs:0x439],ax
+00001CB2  jmp short 0x1cb5
+00001CB4  iret
+00001CB5  push cs
+00001CB6  call 0x1cb4
+00001CB9  pop cx
+00001CBA  pop ax
+00001CBB  ret
+;; ===== Drive table pointers and the clock buffer (1CBCh-1FEDh) =====
+;; 1CBCh word: entry matched by the lookup (270Bh "unknown" in the file)
+;; 1CBEh / 1CC0h word: drive 0 / drive 1 entry (270Bh in the file)
+;; 1CC2h / 1CC4h word: the larger active / recovery time of the two drives
+;; 1CC6h / 1CCAh: drive 0 / drive 1 entry made from IDENTIFY word 67
+;; 1CCEh-1FEDh: 800-byte buffer for the clock measurement (zeros)
+;; 1FEEh-2141h: 4-byte model keys, byte-swapped as in IDENTIFY data
+00001CBC  or sp,[bx]
+00001CBE  or sp,[bx]
+00001CC0  or sp,[bx]
+00001CC2  scasw
+00001CC3  add [bx+0x7801],bl
+00001CC7  add [bx+si],bl
+00001CC9  add [bx+si+0x0],di
+00001CCC  sbb [bx+di],al
+;; (the "skipping" run below covers the buffer and the keys, not text)
+;; entry 2142h: "Quantum LP240", active 110 ns, recovery 295 ns
+00001CCE  skipping 0x476 bytes
+;; ===== Drive table (2142h-274Fh), shown as code =====
+;; Each entry: word active time (ns), word recovery time (ns), model name
+;; (no terminator). The entry starts are the values the lookup stores.
+;; The entry at 2142h is listed above the skipped run that holds its first two bytes.
+00002144  daa
+00002145  add [bx+di+0x75],dx
+00002148  popa
+00002149  outsb
+0000214A  jz 0x21c1
+0000214C  insw
+0000214D  and [si+0x50],cl
+00002150  xor dh,[si]
+;; entry 2153h: "Quantum LP52", active 175 ns, recovery 385 ns
+00002152  xor [bx-0x7f00],ch
+00002156  add [bx+di+0x75],dx
+00002159  popa
+0000215A  outsb
+0000215B  jz 0x21d2
+0000215D  insw
+0000215E  and [si+0x50],cl
+;; entry 2163h: "Quantum LP120", active 110 ns, recovery 315 ns
+00002161  xor ax,0x6e32
+00002164  add [bp+di],bh
+00002166  add [bx+di+0x75],dx
+00002169  popa
+0000216A  outsb
+0000216B  jz 0x21e2
+0000216D  insw
+0000216E  and [si+0x50],cl
+00002171  xor [bp+si],si
+;; entry 2174h: "WD Piranha SP4200", active 110 ns, recovery 285 ns
+00002173  xor [bp+0x0],ch
+00002176  sbb ax,0x5701
+00002179  inc sp
+0000217A  and [bx+si+0x69],dl
+0000217D  jc 0x21e0
+0000217F  outsb
+00002180  push word 0x2061
+00002183  push bx
+00002184  push ax
+00002185  xor al,0x32
+00002187  xor [bx+si],dh
+;; entry 2189h: "WD Caviar AC2200", active 110 ns, recovery 260 ns
+00002189  outsb
+0000218A  add [si],al
+0000218C  add [bx+0x44],dx
+0000218F  and [bp+di+0x61],al
+00002192  jna 0x21fd
+00002194  popa
+00002195  jc 0x21b7
+00002197  inc cx
+00002198  inc bx
+00002199  xor dh,[bp+si]
+0000219B  xor [bx+si],dh
+;; entry 219Dh: "WD Caviar AC2340", active 110 ns, recovery 235 ns
+0000219D  outsb
+0000219E  add bl,ch
+000021A0  add [bx+0x44],dl
+000021A3  and [bp+di+0x61],al
+000021A6  jna 0x2211
+000021A8  popa
+000021A9  jc 0x21cb
+000021AB  inc cx
+000021AC  inc bx
+000021AD  xor dh,[bp+di]
+000021AF  xor al,0x30
+;; entry 21B1h: "WD Caviar AC2120", active 110 ns, recovery 265 ns
+000021B1  outsb
+000021B2  add [bx+di],cl
+000021B4  add [bx+0x44],dx
+000021B7  and [bp+di+0x61],al
+000021BA  jna 0x2225
+000021BC  popa
+000021BD  jc 0x21df
+000021BF  inc cx
+000021C0  inc bx
+000021C1  xor dh,[bx+di]
+000021C3  xor dh,[bx+si]
+;; entry 21C5h: "Maxtor 7213A", active 110 ns, recovery 225 ns
+000021C5  outsb
+000021C6  add cl,ah
+000021C8  add [di+0x61],cl
+000021CB  js 0x2241
+000021CD  outsw
+000021CE  jc 0x21f0
+000021D0  aaa
+000021D1  xor dh,[bx+di]
+;; entry 21D5h: "Conner CP30204", active 110 ns, recovery 225 ns
+000021D3  xor ax,[bx+di+0x6e]
+000021D6  add cl,ah
+000021D8  add [bp+di+0x6f],al
+000021DB  outsb
+000021DC  outsb
+000021DD  gs jc 0x2200
+000021E0  inc bx
+000021E1  push ax
+000021E2  xor si,[bx+si]
+000021E4  xor dh,[bx+si]
+;; entry 21E7h: "Conner CP30254", active 135 ns, recovery 225 ns
+000021E6  xor al,0x87
+000021E8  add cl,ah
+000021EA  add [bp+di+0x6f],al
+000021ED  outsb
+000021EE  outsb
+000021EF  gs jc 0x2212
+000021F2  inc bx
+000021F3  push ax
+000021F4  xor si,[bx+si]
+000021F6  xor dh,[di]
+;; entry 21F9h: "Conner CP30104", active 155 ns, recovery 325 ns
+000021F8  xor al,0x9b
+000021FA  add [di+0x1],al
+000021FD  inc bx
+000021FE  outsw
+000021FF  outsb
+00002200  outsb
+00002201  gs jc 0x2224
+00002204  inc bx
+00002205  push ax
+00002206  xor si,[bx+si]
+00002208  xor [bx+si],si
+;; entry 220Bh: "Conner CP30174", active 135 ns, recovery 265 ns
+0000220A  xor al,0x87
+0000220C  add [bx+di],cl
+0000220E  add [bp+di+0x6f],ax
+00002211  outsb
+00002212  outsb
+00002213  gs jc 0x2236
+00002216  inc bx
+00002217  push ax
+00002218  xor si,[bx+si]
+0000221A  xor [bx],si
+;; entry 221Dh: "Conner CP3544", active 135 ns, recovery 225 ns
+0000221C  xor al,0x87
+0000221E  add cl,ah
+00002220  add [bp+di+0x6f],al
+00002223  outsb
+00002224  outsb
+00002225  gs jc 0x2248
+00002228  inc bx
+00002229  push ax
+0000222A  xor si,[di]
+0000222C  xor al,0x34
+;; entry 222Eh: "Conner CP-3104", active 175 ns, recovery 405 ns
+0000222E  scasw
+0000222F  add [di+0x4301],dl
+00002233  outsw
+00002234  outsb
+00002235  outsb
+00002236  gs jc 0x2259
+00002239  inc bx
+0000223A  push ax
+0000223B  sub ax,0x3133
+0000223E  xor [si],dh
+;; entry 2240h: "Conner CP3000", active 175 ns, recovery 375 ns
+00002240  scasw
+00002241  add [bx+0x1],dh
+00002244  inc bx
+00002245  outsw
+00002246  outsb
+00002247  outsb
+00002248  gs jc 0x226b
+0000224B  inc bx
+0000224C  push ax
+0000224D  xor si,[bx+si]
+0000224F  xor [bx+si],dh
+;; entry 2251h: "Seagate ST351A", active 175 ns, recovery 355 ns
+00002251  scasw
+00002252  add [bp+di+0x1],ah
+00002255  push bx
+00002256  gs popa
+00002258  a32 popa
+0000225A  jz 0x22c1
+0000225C  and [bp+di+0x54],dl
+0000225F  xor si,[di]
+;; entry 2263h: "Seagate ST1480A", active 175 ns, recovery 295 ns
+00002261  xor [bx+di-0x51],ax
+00002264  add [bx],ah
+00002266  add [bp+di+0x65],dx
+00002269  popa
+0000226A  a32 popa
+0000226C  jz 0x22d3
+0000226E  and [bp+di+0x54],dl
+00002271  xor [si],si
+00002273  cmp [bx+si],dh
+00002275  inc cx
+;; entry 2276h: "Seagate ST3144A", active 175 ns, recovery 335 ns
+00002276  scasw
+00002277  add [bx+0x1],cl
+0000227A  push bx
+0000227B  gs popa
+0000227D  a32 popa
+0000227F  jz 0x22e6
+00002281  and [bp+di+0x54],dl
+00002284  xor si,[bx+di]
+00002286  xor al,0x34
+00002288  inc cx
+;; entry 2289h: "Teac SD340", active 135 ns, recovery 315 ns
+00002289  xchg [bx+si],ax
+0000228B  cmp ax,[bx+di]
+0000228D  push sp
+0000228E  gs popa
+00002290  arpl [bx+si],sp
+00002292  push bx
+00002293  inc sp
+00002294  xor si,[si]
+;; entry 2297h: "Toshiba MK234", active 175 ns, recovery 355 ns
+00002296  xor [bx+0x6300],ch
+0000229A  add [si+0x6f],dx
+0000229D  jnc 0x2307
+0000229F  imul sp,[bp+si+0x61],word 0x4d20
+000022A4  dec bx
+000022A5  xor dh,[bp+di]
+;; entry 22A8h: "Conner 3204F", active 145 ns, recovery 295 ns
+000022A7  xor al,0x91
+000022A9  add [bx],ah
+000022AB  add [bp+di+0x6f],ax
+000022AE  outsb
+000022AF  outsb
+000022B0  gs jc 0x22d3
+000022B3  xor si,[bp+si]
+000022B5  xor [si],dh
+000022B7  inc si
+;; entry 22B8h: "Seagate ST3120A", active 175 ns, recovery 335 ns
+000022B8  scasw
+000022B9  add [bx+0x1],cl
+000022BC  push bx
+000022BD  gs popa
+000022BF  a32 popa
+000022C1  jz 0x2328
+000022C3  and [bp+di+0x54],dl
+000022C6  xor si,[bx+di]
+000022C8  xor dh,[bx+si]
+000022CA  inc cx
+;; entry 22CBh: "Seagate ST3243A", active 145 ns, recovery 265 ns
+000022CB  xchg ax,cx
+000022CC  add [bx+di],cl
+000022CE  add [bp+di+0x65],dx
+000022D1  popa
+000022D2  a32 popa
+000022D4  jz 0x233b
+000022D6  and [bp+di+0x54],dl
+000022D9  xor si,[bp+si]
+000022DB  xor al,0x33
+000022DD  inc cx
+;; entry 22DEh: "Seagate ST3283A", active 145 ns, recovery 275 ns
+000022DE  xchg ax,cx
+000022DF  add [bp+di],dl
+000022E1  add [bp+di+0x65],dx
+000022E4  popa
+000022E5  a32 popa
+000022E7  jz 0x234e
+000022E9  and [bp+di+0x54],dl
+000022EC  xor si,[bp+si]
+000022EE  cmp [bp+di],dh
+000022F0  inc cx
+;; entry 22F1h: "Seagate ST3390A", active 145 ns, recovery 275 ns
+000022F1  xchg ax,cx
+000022F2  add [bp+di],dl
+000022F4  add [bp+di+0x65],dx
+000022F7  popa
+000022F8  a32 popa
+000022FA  jz 0x2361
+000022FC  and [bp+di+0x54],dl
+000022FF  xor si,[bp+di]
+00002301  cmp [bx+si],si
+00002303  inc cx
+;; entry 2304h: "Seagate ST3550A", active 145 ns, recovery 275 ns
+00002304  xchg ax,cx
+00002305  add [bp+di],dl
+00002307  add [bp+di+0x65],dx
+0000230A  popa
+0000230B  a32 popa
+0000230D  jz 0x2374
+0000230F  and [bp+di+0x54],dl
+00002312  xor si,[di]
+00002314  xor ax,0x4130
+;; entry 2317h: "Seagate ST1400A", active 175 ns, recovery 295 ns
+00002317  scasw
+00002318  add [bx],ah
+0000231A  add [bp+di+0x65],dx
+0000231D  popa
+0000231E  a32 popa
+00002320  jz 0x2387
+00002322  and [bp+di+0x54],dl
+00002325  xor [si],si
+00002327  xor [bx+si],dh
+00002329  inc cx
+;; entry 232Ah: "Seagate ST1401A", active 175 ns, recovery 295 ns
+0000232A  scasw
+0000232B  add [bx],ah
+0000232D  add [bp+di+0x65],dx
+00002330  popa
+00002331  a32 popa
+00002333  jz 0x239a
+00002335  and [bp+di+0x54],dl
+00002338  xor [si],si
+0000233A  xor [bx+di],dh
+0000233C  inc cx
+;; entry 233Dh: "Seagate ST3600A", active 135 ns, recovery 265 ns
+0000233D  xchg [bx+si],ax
+0000233F  or [bx+di],ax
+00002341  push bx
+00002342  gs popa
+00002344  a32 popa
+00002346  jz 0x23ad
+00002348  and [bp+di+0x54],dl
+0000234B  xor si,[0x3030]
+0000234F  inc cx
+;; entry 2350h: "Seagate ST3500A", active 135 ns, recovery 265 ns
+00002350  xchg [bx+si],ax
+00002352  or [bx+di],ax
+00002354  push bx
+00002355  gs popa
+00002357  a32 popa
+00002359  jz 0x23c0
+0000235B  and [bp+di+0x54],dl
+0000235E  xor si,[di]
+00002360  xor [bx+si],dh
+00002362  inc cx
+;; entry 2363h: "Maxtor 7131 AT", active 135 ns, recovery 225 ns
+00002363  xchg [bx+si],ax
+00002365  loope 0x2367
+00002367  dec bp
+00002368  popa
+00002369  js 0x23df
+0000236B  outsw
+0000236C  jc 0x238e
+0000236E  aaa
+0000236F  xor [bp+di],si
+00002371  xor [bx+si],sp
+00002373  inc cx
+00002374  push sp
+;; entry 2375h: "Maxtor 7345 AT", active 115 ns, recovery 265 ns
+00002375  jnc 0x2377
+00002377  or [bx+di],ax
+00002379  dec bp
+0000237A  popa
+0000237B  js 0x23f1
+0000237D  outsw
+0000237E  jc 0x23a0
+00002380  aaa
+00002381  xor si,[si]
+00002383  xor ax,0x4120
+00002386  push sp
+;; entry 2387h: "Maxtor 7245 AT", active 135 ns, recovery 265 ns
+00002387  xchg [bx+si],ax
+00002389  or [bx+di],ax
+0000238B  dec bp
+0000238C  popa
+0000238D  js 0x2403
+0000238F  outsw
+00002390  jc 0x23b2
+00002392  aaa
+00002393  xor dh,[si]
+00002395  xor ax,0x4120
+00002398  push sp
+;; entry 2399h: "Maxtor 340 AT", active 135 ns, recovery 265 ns
+00002399  xchg [bx+si],ax
+0000239B  or [bx+di],ax
+0000239D  dec bp
+0000239E  popa
+0000239F  js 0x2415
+000023A1  outsw
+000023A2  jc 0x23c4
+000023A4  xor si,[si]
+000023A6  xor [bx+si],ah
+000023A8  inc cx
+000023A9  push sp
+;; entry 23AAh: "WD AC160", active 135 ns, recovery 285 ns
+000023AA  xchg [bx+si],ax
+000023AC  sbb ax,0x5701
+000023AF  inc sp
+000023B0  and [bx+di+0x43],al
+;; entry 23B6h: "WD AC1170", active 135 ns, recovery 235 ns
+000023B3  xor [0x8730],si
+000023B7  add bl,ch
+000023B9  add [bx+0x44],dl
+000023BC  and [bx+di+0x43],al
+000023BF  xor [bx+di],si
+000023C1  aaa
+;; entry 23C3h: "WD AC1210", active 110 ns, recovery 220 ns
+000023C2  xor [bp+0x0],ch
+000023C5  fadd qword [bx+si]
+000023C7  push di
+000023C8  inc sp
+000023C9  and [bx+di+0x43],al
+000023CC  xor [bp+si],si
+000023CE  xor [bx+si],si
+;; entry 23D0h: "WD AC2420", active 135 ns, recovery 245 ns
+000023D0  xchg [bx+si],ax
+000023D2  cmc
+000023D3  add [bx+0x44],dl
+000023D6  and [bx+di+0x43],al
+000023D9  xor dh,[si]
+000023DB  xor dh,[bx+si]
+;; entry 23DDh: "WD Caviar 140", active 175 ns, recovery 355 ns
+000023DD  scasw
+000023DE  add [bp+di+0x1],ah
+000023E1  push di
+000023E2  inc sp
+000023E3  and [bp+di+0x61],al
+000023E6  jna 0x2451
+000023E8  popa
+000023E9  jc 0x240b
+000023EB  xor [si],si
+;; entry 23EEh: "WD Caviar 280", active 175 ns, recovery 355 ns
+000023ED  xor [bx+0x6300],ch
+000023F1  add [bx+0x44],dx
+000023F4  and [bp+di+0x61],al
+000023F7  jna 0x2462
+000023F9  popa
+000023FA  jc 0x241c
+000023FC  xor bh,[bx+si]
+;; entry 23FFh: "Quantum LP105", active 175 ns, recovery 375 ns
+000023FE  xor [bx+0x7700],ch
+00002402  add [bx+di+0x75],dx
+00002405  popa
+00002406  outsb
+00002407  jz 0x247e
+00002409  insw
+0000240A  and [si+0x50],cl
+0000240D  xor [bx+si],si
+;; entry 2410h: "Quantum LP525", active 110 ns, recovery 295 ns
+0000240F  xor ax,0x6e
+00002412  daa
+00002413  add [bx+di+0x75],dx
+00002416  popa
+00002417  outsb
+00002418  jz 0x248f
+0000241A  insw
+0000241B  and [si+0x50],cl
+0000241E  xor ax,0x3532
+;; entry 2421h: "Quantum ELS42", active 175 ns, recovery 385 ns
+00002421  scasw
+00002422  add [bx+di+0x5101],al
+00002426  jnz 0x2489
+00002428  outsb
+00002429  jz 0x24a0
+0000242B  insw
+0000242C  and [di+0x4c],al
+0000242F  push bx
+00002430  xor al,0x32
+;; entry 2432h: "Quantum ELS85", active 175 ns, recovery 385 ns
+00002432  scasw
+00002433  add [bx+di+0x5101],al
+00002437  jnz 0x249a
+00002439  outsb
+0000243A  jz 0x24b1
+0000243C  insw
+0000243D  and [di+0x4c],al
+00002440  push bx
+00002441  cmp [di],dh
+;; entry 2443h: "Quantum ELS127", active 175 ns, recovery 385 ns
+00002443  scasw
+00002444  add [bx+di+0x5101],al
+00002448  jnz 0x24ab
+0000244A  outsb
+0000244B  jz 0x24c2
+0000244D  insw
+0000244E  and [di+0x4c],al
+00002451  push bx
+00002452  xor [bp+si],si
+00002454  aaa
+;; entry 2455h: "Quantum ELS170", active 175 ns, recovery 385 ns
+00002455  scasw
+00002456  add [bx+di+0x5101],al
+0000245A  jnz 0x24bd
+0000245C  outsb
+0000245D  jz 0x24d4
+0000245F  insw
+00002460  and [di+0x4c],al
+00002463  push bx
+00002464  xor [bx],si
+;; entry 2467h: "Quantum EZ240", active 135 ns, recovery 295 ns
+00002466  xor [bx+0x2700],al
+0000246A  add [bx+di+0x75],dx
+0000246D  popa
+0000246E  outsb
+0000246F  jz 0x24e6
+00002471  insw
+00002472  and [di+0x5a],al
+00002475  xor dh,[si]
+;; entry 2478h: "Quantum EZ127", active 175 ns, recovery 385 ns
+00002477  xor [bx-0x7f00],ch
+0000247B  add [bx+di+0x75],dx
+0000247E  popa
+0000247F  outsb
+00002480  jz 0x24f7
+00002482  insw
+00002483  and [di+0x5a],al
+00002486  xor [bp+si],si
+00002488  aaa
+;; entry 2489h: "Quantum EZ85", active 175 ns, recovery 385 ns
+00002489  scasw
+0000248A  add [bx+di+0x5101],al
+0000248E  jnz 0x24f1
+00002490  outsb
+00002491  jz 0x2508
+00002493  insw
+00002494  and [di+0x5a],al
+00002497  cmp [di],dh
+;; entry 2499h: "Quantum EZ42", active 175 ns, recovery 385 ns
+00002499  scasw
+0000249A  add [bx+di+0x5101],al
+0000249E  jnz 0x2501
+000024A0  outsb
+000024A1  jz 0x2518
+000024A3  insw
+000024A4  and [di+0x5a],al
+000024A7  xor al,0x32
+;; entry 24A9h: "Conner CP30064", active 155 ns, recovery 325 ns
+000024A9  wait add [di+0x1],al
+000024AD  inc bx
+000024AE  outsw
+000024AF  outsb
+000024B0  outsb
+000024B1  gs jc 0x24d4
+000024B4  inc bx
+000024B5  push ax
+000024B6  xor si,[bx+si]
+;; entry 24BBh: "Conner CP30084", active 155 ns, recovery 325 ns
+000024B8  xor [0x9b34],dh
+000024BC  add [di+0x1],al
+000024BF  inc bx
+000024C0  outsw
+000024C1  outsb
+000024C2  outsb
+000024C3  gs jc 0x24e6
+000024C6  inc bx
+000024C7  push ax
+000024C8  xor si,[bx+si]
+000024CA  xor [bx+si],bh
+;; entry 24CDh: "WDC AC2250", active 110 ns, recovery 255 ns
+000024CC  xor al,0x6e
+000024CE  add bh,bh
+000024D0  add [bx+0x44],dl
+000024D3  inc bx
+000024D4  and [bx+di+0x43],al
+000024D7  xor dh,[bp+si]
+;; entry 24DBh: "WDC AH series, WDC AH260, WDC AH280", active 140 ns, recovery 415 ns
+000024D9  xor ax,0x8c30
+000024DC  db 0x00
+000024DD  lahf
+000024DE  db 0x01
+000024DF  skipping 0x23 bytes
+;; entry 2502h: "WDC AL series: WDC AL2120, 2170, 1100, 2200", active 140 ns, recovery 415 ns
+00002502  mov [bx+si],es
+00002504  lahf
+00002505  db 0x01
+00002506  skipping 0x2B bytes
+;; entry 2531h: "WDC CU140", active 140 ns, recovery 415 ns
+00002531  mov [bx+si],es
+00002533  lahf
+00002534  add [bx+0x44],dx
+00002537  inc bx
+00002538  and [bp+di+0x55],al
+0000253B  xor [si],si
+;; entry 253Eh: "WDC AC2170", active 130 ns, recovery 275 ns
+0000253D  xor [bp+si+0x1300],al
+00002541  add [bx+0x44],dx
+00002544  inc bx
+00002545  and [bx+di+0x43],al
+00002548  xor dh,[bx+di]
+0000254A  aaa
+;; entry 254Ch: "WDC AC1270", active 130 ns, recovery 275 ns
+0000254B  xor [bp+si+0x1300],al
+0000254F  add [bx+0x44],dx
+00002552  inc bx
+00002553  and [bx+di+0x43],al
+00002556  xor [bp+si],si
+00002558  aaa
+;; entry 255Ah: "WDC AC2540", active 130 ns, recovery 275 ns
+00002559  xor [bp+si+0x1300],al
+0000255D  add [bx+0x44],dx
+00002560  inc bx
+00002561  and [bx+di+0x43],al
+00002564  xor dh,[di]
+00002566  xor al,0x30
+;; entry 2568h: "Conner CP30340", active 110 ns, recovery 235 ns
+00002568  outsb
+00002569  add bl,ch
+0000256B  add [bp+di+0x6f],al
+0000256E  outsb
+0000256F  outsb
+00002570  gs jc 0x2593
+00002573  inc bx
+00002574  push ax
+00002575  xor si,[bx+si]
+00002577  xor si,[si]
+;; entry 257Ah: "Conner CP30544", active 135 ns, recovery 255 ns
+00002579  xor [bx-0x100],al
+0000257D  add [bp+di+0x6f],al
+00002580  outsb
+00002581  outsb
+00002582  gs jc 0x25a5
+00002585  inc bx
+00002586  push ax
+00002587  xor si,[bx+si]
+00002589  xor ax,0x3434
+;; entry 258Ch: "MAXTOR LXT-213A", active 175 ns, recovery 320 ns
+0000258C  scasw
+0000258D  add [bx+si+0x1],al
+00002590  dec bp
+00002591  inc cx
+00002592  pop ax
+00002593  push sp
+00002594  dec di
+00002595  push dx
+00002596  and [si+0x58],cl
+00002599  push sp
+0000259A  sub ax,0x3132
+;; entry 259Fh: "MAXTOR LXT-340A", active 145 ns, recovery 240 ns
+0000259D  xor ax,[bx+di-0x6f]
+000025A0  add al,dh
+000025A2  add [di+0x41],cl
+000025A5  pop ax
+000025A6  push sp
+000025A7  dec di
+000025A8  push dx
+000025A9  and [si+0x58],cl
+000025AC  push sp
+000025AD  sub ax,0x3433
+;; entry 25B2h: "Maxtor 7120 AT", active 180 ns, recovery 290 ns
+000025B0  xor [bx+di-0x4c],al
+000025B3  add [bp+si],ah
+000025B5  add [di+0x61],cx
+000025B8  js 0x262e
+000025BA  outsw
+000025BB  jc 0x25dd
+000025BD  aaa
+000025BE  xor [bp+si],si
+000025C0  xor [bx+si],ah
+000025C2  inc cx
+000025C3  push sp
+;; entry 25C4h: "Maxtor 7170 AT", active 135 ns, recovery 240 ns
+000025C4  xchg [bx+si],ax
+000025C6  lock add [di+0x61],cl
+000025CA  js 0x2640
+000025CC  outsw
+000025CD  jc 0x25ef
+000025CF  aaa
+000025D0  xor [bx],si
+000025D2  xor [bx+si],ah
+000025D4  inc cx
+000025D5  push sp
+;; entry 25D6h: " MAXTOR MXT-540", active 110 ns, recovery 205 ns
+000025D6  outsb
+000025D7  add ch,cl
+000025D9  add [bx+si],ah
+000025DB  dec bp
+000025DC  inc cx
+000025DD  pop ax
+000025DE  push sp
+000025DF  dec di
+000025E0  push dx
+000025E1  and [di+0x58],cl
+000025E4  push sp
+000025E5  sub ax,0x3435
+;; entry 25E9h: "QUANTUM LP110A", active 180 ns, recovery 290 ns
+000025E8  xor [si+0x2200],dh
+000025EC  add [bx+di+0x55],dx
+000025EF  inc cx
+000025F0  dec si
+000025F1  push sp
+000025F2  push bp
+000025F3  dec bp
+000025F4  and [si+0x50],cl
+000025F7  xor [bx+di],si
+;; entry 25FBh: "QUANTUM GO120", active 150 ns, recovery 275 ns
+000025F9  xor [bx+di-0x6a],al
+000025FC  add [bp+di],dl
+000025FE  add [bx+di+0x55],dx
+00002601  inc cx
+00002602  dec si
+00002603  push sp
+00002604  push bp
+00002605  dec bp
+00002606  and [bx+0x4f],al
+00002609  xor [bp+si],si
+;; entry 260Ch: "MAXTOR LXT-245A", active 175 ns, recovery 320 ns
+0000260B  xor [bx+0x4000],ch
+0000260F  add [di+0x41],cx
+00002612  pop ax
+00002613  push sp
+00002614  dec di
+00002615  push dx
+00002616  and [si+0x58],cl
+00002619  push sp
+0000261A  sub ax,0x3432
+;; entry 261Fh: "ST3290A", active 175 ns, recovery 295 ns
+0000261D  xor ax,0xaf41
+00002620  add [bx],ah
+00002622  add [bp+di+0x54],dx
+00002625  xor si,[bp+si]
+00002627  cmp [bx+si],si
+00002629  inc cx
+;; entry 262Ah: "ST3385A", active 180 ns, recovery 310 ns
+0000262A  mov ah,0x0
+0000262C  add [ss:bp+di+0x54],dx
+00002630  xor si,[bp+di]
+00002632  cmp [di],dh
+00002634  inc cx
+;; entry 2635h: "ST3655A", active 180 ns, recovery 310 ns
+00002635  mov ah,0x0
+00002637  add [ss:bp+di+0x54],dx
+0000263B  xor si,[0x3535]
+0000263F  inc cx
+;; entry 2640h: "ST9100A", active 175 ns, recovery 270 ns
+00002640  scasw
+00002641  add [0x5301],cl
+00002645  push sp
+00002646  cmp [bx+di],si
+00002648  xor [bx+si],dh
+0000264A  inc cx
+;; entry 264Bh: "ST9145A", active 175 ns, recovery 270 ns
+0000264B  scasw
+0000264C  add [0x5301],cl
+00002650  push sp
+00002651  cmp [bx+di],si
+00002653  xor al,0x35
+00002655  inc cx
+;; entry 2656h: "ST9190AG", active 175 ns, recovery 270 ns
+00002656  scasw
+00002657  add [0x5301],cl
+0000265B  push sp
+0000265C  cmp [bx+di],si
+0000265E  cmp [bx+si],si
+00002660  inc cx
+00002661  inc di
+;; entry 2662h: "ST9235A", active 175 ns, recovery 270 ns
+00002662  scasw
+00002663  add [0x5301],cl
+00002667  push sp
+00002668  cmp [bp+si],si
+0000266A  xor si,[di]
+0000266C  inc cx
+;; entry 266Dh: "ST3195A", active 175 ns, recovery 270 ns
+0000266D  scasw
+0000266E  add [0x5301],cl
+00002672  push sp
+00002673  xor si,[bx+di]
+00002675  cmp [di],si
+00002677  inc cx
+;; entry 2678h: "ALPS ELECTRIC Co.,LTD, DR311C", active 175 ns, recovery 290 ns
+00002678  scasw
+00002679  add [bp+si],ah
+0000267B  add [bx+di+0x4c],ax
+0000267E  push ax
+0000267F  push bx
+00002680  and [di+0x4c],al
+00002683  inc bp
+00002684  inc bx
+00002685  push sp
+00002686  push dx
+00002687  dec cx
+00002688  inc bx
+00002689  and [bp+di+0x6f],al
+0000268C  cs sub al,0x4c
+0000268F  push sp
+00002690  inc sp
+00002691  sub al,0x20
+00002693  inc sp
+00002694  push dx
+00002695  xor si,[bx+di]
+;; entry 2699h: "M262XT-0Ah", active 175 ns, recovery 215 ns
+00002697  xor [bp+di-0x51],ax
+0000269A  add bh,dl
+0000269C  add [di+0x32],cl
+0000269F  xor bl,[ss:bx+si+0x54]
+000026A3  sub ax,0x4130
+;; entry 26A7h: "HP C2235A", active 175 ns, recovery 300 ns
+000026A6  push word 0xaf
+000026A9  sub al,0x1
+000026AB  dec ax
+000026AC  push ax
+000026AD  and [bp+di+0x32],al
+000026B0  xor dh,[bp+di]
+;; entry 26B4h: "H3133-A2", active 145 ns, recovery 245 ns
+000026B2  xor ax,0x9141
+000026B5  add ch,dh
+000026B7  add [bx+si+0x33],cl
+000026BA  xor [bp+di],si
+000026BC  xor bp,[di]
+000026BE  inc cx
+;; entry 26C0h: "Samsung Electronics 120MB SHD-3062A", active 150 ns, recovery 270 ns
+000026BF  xor dl,[bp+0xe00]
+000026C3  db 0x01
+;; entry 26E7h: "Conner CFG340A", active 110 ns, recovery 255 ns
+000026C4  skipping 0x25 bytes
+000026E9  inc word [bx+si]
+000026EB  inc bx
+000026EC  outsw
+000026ED  outsb
+000026EE  outsb
+000026EF  gs jc 0x2712
+000026F2  inc bx
+000026F3  inc si
+000026F4  inc di
+000026F5  xor si,[si]
+;; entry 26F9h: "Conner CFA340A", active 110 ns, recovery 235 ns
+000026F7  xor [bx+di+0x6e],al
+000026FA  add bl,ch
+000026FC  add [bp+di+0x6f],al
+000026FF  outsb
+00002700  outsb
+00002701  gs jc 0x2724
+00002704  inc bx
+00002705  inc si
+00002706  inc cx
+00002707  xor si,[si]
+;; entry 270Bh: "unknown disk name", active 175 ns, recovery 415 ns
+00002709  xor [bx+di-0x51],al
+0000270C  add [bx+0x7501],bl
+00002710  outsb
+00002711  imul bp,[bp+0x6f],byte +0x77
+00002715  outsb
+00002716  and [si+0x69],ah
+00002719  jnc 0x2786
+0000271B  and [bp+0x61],ch
+0000271E  insw
+;; entry 2720h: "slow disk", active 175 ns, recovery 335 ns
+0000271F  gs scasw
+00002721  add [bx+0x1],cl
+00002724  jnc 0x2792
+00002726  outsw
+00002727  ja 0x2749
+;; entry 272Dh: "medium1 disk", active 145 ns, recovery 295 ns
+00002729  imul si,[fs:bp+di+0x6b],word 0x91
+0000272F  daa
+00002730  add [di+0x65],bp
+00002733  imul si,[fs:di+0x6d],word 0x2031
+;; entry 273Dh: "medium2 disk", active 110 ns, recovery 265 ns
+00002739  imul si,[fs:bp+di+0x6b],word 0x6e
+0000273F  or [bx+di],ax
+00002741  insw
+00002742  imul si,[fs:di+0x6d],word 0x2032
+;; entry 274Dh: "fast disk", active 110 ns, recovery 205 ns
+00002749  imul si,[fs:bp+di+0x6b],word 0x6e
+0000274F  db 0xcd
+;; 2750h-2A95h: messages (banner, errors, "PRESS ANY KEY TO CONTINUE")
+00002750  skipping 0x346 bytes

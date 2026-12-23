@@ -18,11 +18,11 @@ DOS tools for VL-bus IDE controllers.
 
 [docs/TIMING.md](docs/TIMING.md) has the timing registers and switches of every chip and driver. [docs/CHIP-TESTING.md](docs/CHIP-TESTING.md) has the test runs, card by card.
 
-[docs/CHIP-ID.md](docs/CHIP-ID.md) shows how each vendor driver finds its chip: the sequences IDETEST and VLBPIO probe with.
+[docs/CHIP-ID.md](docs/CHIP-ID.md) says how to identify each chip: the checks IDETEST and VLBPIO run.
 
 [`emulation/`](emulation/) has the source of emulated VL-bus IDE cards for 86Box: most of the chips below as 86Box devices, with the data-port times measured on real cards, and the patch that adds them.
 
-`sources/` holds a README and notes for each vendor driver and BIOS the docs link to: what it sets and how. The drivers themselves and their disassembly are not included.
+`sources/` has a folder for each vendor driver studied: a README, notes, the data areas and entry points, and the disassembly in `disasm/`. A `.raw.lst` is the disassembler's output; a `.commented.lst` is the same with comments added. The listings leave out the machine code bytes, and the drivers themselves are not included.
 
 ## Chips
 
@@ -51,3 +51,5 @@ HARDTIME includes `vlbpio.c`, and all four include files from `common/`, so a ch
 CC0 1.0: public domain. See [LICENSE](LICENSE).
 
 `emulation/` is the exception: it is part of 86Box and under 86Box's licence, the GNU GPL version 2 or later. See [emulation/COPYING](emulation/COPYING).
+
+The disassembly in `sources/` is of the vendors' drivers, whose copyright stays with the vendors. Only the comments and notes are CC0.

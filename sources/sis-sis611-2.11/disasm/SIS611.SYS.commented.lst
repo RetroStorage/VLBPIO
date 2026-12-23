@@ -1,0 +1,1872 @@
+; SIS611.SYS (SiS 83C611 VL-IDE, "SIS VL/PCI-IDE DRIVER LOADED V2.11 08/04/94"), commented.
+; Made from SIS611.SYS.raw.lst (tools/disasm.sh) by adding comments only. The
+; instructions are unchanged. Offsets are load-image offsets (CS:offset).
+; Lines inside data areas (0012h-0510h, the bytes at 08A1h-08ABh) are bytes, not
+; code, and the disassembler shows them as instructions.
+; The disk code (INT 13h and INT 2Fh handlers, 0DABh-13B8h) is the same as in
+; S134XM1.SYS (0C35h-11AAh there) apart from the addresses and the 32-bit transfers, and
+; its comments are the same.
+;
+; Chip register: one port, 1F2h, after an unlock with interrupts off: in 1F3h, four
+; reads of 1F2h, out 1F2h F3h, and 1F2h must read D3h (0C14h). Then four writes, each
+; after reads of 1F2h (0C3Eh-0C84h):
+; 1. the wait-state byte [050Ah]: F0h + n with one channel given, or (n2 shl 4) + n with
+;    a 2nd-channel wait state n2 (n, n2 = 0-7)
+; 2. B5h
+; 3. the value read from 1F2h, OR [0510h] (02h when the drive reports PIO 3)
+; 4. the value read from 1F2h, unchanged
+; [0510h] bits 10h (post-write) and 20h (prefetch) are never set: the post-write prompt
+; has the answer 'n' built in (1359h) and the prefetch prompt (1339h) is not called.
+; Transfers are 32-bit (rep insd / rep outsd), with no test.
+;
+; Variables, as in S134XM1.SYS, are in low memory through DS = 0: 0000:0443-0448 task-file
+; image, 0000:04F0-04FF block-mode state and the previous INT 13h, 0000:0500 the previous
+; INT 2Fh, 0000:0504 1 = driver off (Windows). 0000:0504 is also the byte DOS uses for the
+; logical drive on a one-floppy machine.
+
+;; ===== Device driver header (0000h) =====
+;; next FFFF:FFFF, attribute 8000h (character device), strategy 0A14h,
+;; interrupt 0A1Fh, name "DEV0314 ".
+;; 0012h dword: request header pointer (strategy)
+00000000  skipping 0x12 bytes
+00000012  add [bx+si],al           ; request header pointer, offset
+00000014  add [bx+si],al           ; request header pointer, segment
+;; 0016h-0504h: zeros, except 04F2h-04F3h (40h 40h) and 04F6h (04h). This is the layout of
+;; 0000:0000-0504 that the code reaches with DS = 0, assembled into the image. Nothing
+;; reads these bytes through CS.
+00000016  add [bx+si],al
+00000018  add [bx+si],al
+0000001A  add [bx+si],al
+0000001C  add [bx+si],al
+0000001E  add [bx+si],al
+00000020  add [bx+si],al
+00000022  add [bx+si],al
+00000024  add [bx+si],al
+00000026  add [bx+si],al
+00000028  add [bx+si],al
+0000002A  add [bx+si],al
+0000002C  add [bx+si],al
+0000002E  add [bx+si],al
+00000030  add [bx+si],al
+00000032  add [bx+si],al
+00000034  add [bx+si],al
+00000036  add [bx+si],al
+00000038  add [bx+si],al
+0000003A  add [bx+si],al
+0000003C  add [bx+si],al
+0000003E  add [bx+si],al
+00000040  add [bx+si],al
+00000042  add [bx+si],al
+00000044  add [bx+si],al
+00000046  add [bx+si],al
+00000048  add [bx+si],al
+0000004A  add [bx+si],al
+0000004C  add [bx+si],al
+0000004E  add [bx+si],al
+00000050  add [bx+si],al
+00000052  add [bx+si],al
+00000054  add [bx+si],al
+00000056  add [bx+si],al
+00000058  add [bx+si],al
+0000005A  add [bx+si],al
+0000005C  add [bx+si],al
+0000005E  add [bx+si],al
+00000060  add [bx+si],al
+00000062  add [bx+si],al
+00000064  add [bx+si],al
+00000066  add [bx+si],al
+00000068  add [bx+si],al
+0000006A  add [bx+si],al
+0000006C  add [bx+si],al
+0000006E  add [bx+si],al
+00000070  add [bx+si],al
+00000072  add [bx+si],al
+00000074  add [bx+si],al
+00000076  add [bx+si],al
+00000078  add [bx+si],al
+0000007A  add [bx+si],al
+0000007C  add [bx+si],al
+0000007E  add [bx+si],al
+00000080  add [bx+si],al
+00000082  add [bx+si],al
+00000084  add [bx+si],al
+00000086  add [bx+si],al
+00000088  add [bx+si],al
+0000008A  add [bx+si],al
+0000008C  add [bx+si],al
+0000008E  add [bx+si],al
+00000090  add [bx+si],al
+00000092  add [bx+si],al
+00000094  add [bx+si],al
+00000096  add [bx+si],al
+00000098  add [bx+si],al
+0000009A  add [bx+si],al
+0000009C  add [bx+si],al
+0000009E  add [bx+si],al
+000000A0  add [bx+si],al
+000000A2  add [bx+si],al
+000000A4  add [bx+si],al
+000000A6  add [bx+si],al
+000000A8  add [bx+si],al
+000000AA  add [bx+si],al
+000000AC  add [bx+si],al
+000000AE  add [bx+si],al
+000000B0  add [bx+si],al
+000000B2  add [bx+si],al
+000000B4  add [bx+si],al
+000000B6  add [bx+si],al
+000000B8  add [bx+si],al
+000000BA  add [bx+si],al
+000000BC  add [bx+si],al
+000000BE  add [bx+si],al
+000000C0  add [bx+si],al
+000000C2  add [bx+si],al
+000000C4  add [bx+si],al
+000000C6  add [bx+si],al
+000000C8  add [bx+si],al
+000000CA  add [bx+si],al
+000000CC  add [bx+si],al
+000000CE  add [bx+si],al
+000000D0  add [bx+si],al
+000000D2  add [bx+si],al
+000000D4  add [bx+si],al
+000000D6  add [bx+si],al
+000000D8  add [bx+si],al
+000000DA  add [bx+si],al
+000000DC  add [bx+si],al
+000000DE  add [bx+si],al
+000000E0  add [bx+si],al
+000000E2  add [bx+si],al
+000000E4  add [bx+si],al
+000000E6  add [bx+si],al
+000000E8  add [bx+si],al
+000000EA  add [bx+si],al
+000000EC  add [bx+si],al
+000000EE  add [bx+si],al
+000000F0  add [bx+si],al
+000000F2  add [bx+si],al
+000000F4  add [bx+si],al
+000000F6  add [bx+si],al
+000000F8  add [bx+si],al
+000000FA  add [bx+si],al
+000000FC  add [bx+si],al
+000000FE  add [bx+si],al
+00000100  add [bx+si],al
+00000102  add [bx+si],al
+00000104  add [bx+si],al
+00000106  add [bx+si],al
+00000108  add [bx+si],al
+0000010A  add [bx+si],al
+0000010C  add [bx+si],al
+0000010E  add [bx+si],al
+00000110  add [bx+si],al
+00000112  add [bx+si],al
+00000114  add [bx+si],al
+00000116  add [bx+si],al
+00000118  add [bx+si],al
+0000011A  add [bx+si],al
+0000011C  add [bx+si],al
+0000011E  add [bx+si],al
+00000120  add [bx+si],al
+00000122  add [bx+si],al
+00000124  add [bx+si],al
+00000126  add [bx+si],al
+00000128  add [bx+si],al
+0000012A  add [bx+si],al
+0000012C  add [bx+si],al
+0000012E  add [bx+si],al
+00000130  add [bx+si],al
+00000132  add [bx+si],al
+00000134  add [bx+si],al
+00000136  add [bx+si],al
+00000138  add [bx+si],al
+0000013A  add [bx+si],al
+0000013C  add [bx+si],al
+0000013E  add [bx+si],al
+00000140  add [bx+si],al
+00000142  add [bx+si],al
+00000144  add [bx+si],al
+00000146  add [bx+si],al
+00000148  add [bx+si],al
+0000014A  add [bx+si],al
+0000014C  add [bx+si],al
+0000014E  add [bx+si],al
+00000150  add [bx+si],al
+00000152  add [bx+si],al
+00000154  add [bx+si],al
+00000156  add [bx+si],al
+00000158  add [bx+si],al
+0000015A  add [bx+si],al
+0000015C  add [bx+si],al
+0000015E  add [bx+si],al
+00000160  add [bx+si],al
+00000162  add [bx+si],al
+00000164  add [bx+si],al
+00000166  add [bx+si],al
+00000168  add [bx+si],al
+0000016A  add [bx+si],al
+0000016C  add [bx+si],al
+0000016E  add [bx+si],al
+00000170  add [bx+si],al
+00000172  add [bx+si],al
+00000174  add [bx+si],al
+00000176  add [bx+si],al
+00000178  add [bx+si],al
+0000017A  add [bx+si],al
+0000017C  add [bx+si],al
+0000017E  add [bx+si],al
+00000180  add [bx+si],al
+00000182  add [bx+si],al
+00000184  add [bx+si],al
+00000186  add [bx+si],al
+00000188  add [bx+si],al
+0000018A  add [bx+si],al
+0000018C  add [bx+si],al
+0000018E  add [bx+si],al
+00000190  add [bx+si],al
+00000192  add [bx+si],al
+00000194  add [bx+si],al
+00000196  add [bx+si],al
+00000198  add [bx+si],al
+0000019A  add [bx+si],al
+0000019C  add [bx+si],al
+0000019E  add [bx+si],al
+000001A0  add [bx+si],al
+000001A2  add [bx+si],al
+000001A4  add [bx+si],al
+000001A6  add [bx+si],al
+000001A8  add [bx+si],al
+000001AA  add [bx+si],al
+000001AC  add [bx+si],al
+000001AE  add [bx+si],al
+000001B0  add [bx+si],al
+000001B2  add [bx+si],al
+000001B4  add [bx+si],al
+000001B6  add [bx+si],al
+000001B8  add [bx+si],al
+000001BA  add [bx+si],al
+000001BC  add [bx+si],al
+000001BE  add [bx+si],al
+000001C0  add [bx+si],al
+000001C2  add [bx+si],al
+000001C4  add [bx+si],al
+000001C6  add [bx+si],al
+000001C8  add [bx+si],al
+000001CA  add [bx+si],al
+000001CC  add [bx+si],al
+000001CE  add [bx+si],al
+000001D0  add [bx+si],al
+000001D2  add [bx+si],al
+000001D4  add [bx+si],al
+000001D6  add [bx+si],al
+000001D8  add [bx+si],al
+000001DA  add [bx+si],al
+000001DC  add [bx+si],al
+000001DE  add [bx+si],al
+000001E0  add [bx+si],al
+000001E2  add [bx+si],al
+000001E4  add [bx+si],al
+000001E6  add [bx+si],al
+000001E8  add [bx+si],al
+000001EA  add [bx+si],al
+000001EC  add [bx+si],al
+000001EE  add [bx+si],al
+000001F0  add [bx+si],al
+000001F2  add [bx+si],al
+000001F4  add [bx+si],al
+000001F6  add [bx+si],al
+000001F8  add [bx+si],al
+000001FA  add [bx+si],al
+000001FC  add [bx+si],al
+000001FE  add [bx+si],al
+00000200  add [bx+si],al
+00000202  add [bx+si],al
+00000204  add [bx+si],al
+00000206  add [bx+si],al
+00000208  add [bx+si],al
+0000020A  add [bx+si],al
+0000020C  add [bx+si],al
+0000020E  add [bx+si],al
+00000210  add [bx+si],al
+00000212  add [bx+si],al
+00000214  add [bx+si],al
+00000216  add [bx+si],al
+00000218  add [bx+si],al
+0000021A  add [bx+si],al
+0000021C  add [bx+si],al
+0000021E  add [bx+si],al
+00000220  add [bx+si],al
+00000222  add [bx+si],al
+00000224  add [bx+si],al
+00000226  add [bx+si],al
+00000228  add [bx+si],al
+0000022A  add [bx+si],al
+0000022C  add [bx+si],al
+0000022E  add [bx+si],al
+00000230  add [bx+si],al
+00000232  add [bx+si],al
+00000234  add [bx+si],al
+00000236  add [bx+si],al
+00000238  add [bx+si],al
+0000023A  add [bx+si],al
+0000023C  add [bx+si],al
+0000023E  add [bx+si],al
+00000240  add [bx+si],al
+00000242  add [bx+si],al
+00000244  add [bx+si],al
+00000246  add [bx+si],al
+00000248  add [bx+si],al
+0000024A  add [bx+si],al
+0000024C  add [bx+si],al
+0000024E  add [bx+si],al
+00000250  add [bx+si],al
+00000252  add [bx+si],al
+00000254  add [bx+si],al
+00000256  add [bx+si],al
+00000258  add [bx+si],al
+0000025A  add [bx+si],al
+0000025C  add [bx+si],al
+0000025E  add [bx+si],al
+00000260  add [bx+si],al
+00000262  add [bx+si],al
+00000264  add [bx+si],al
+00000266  add [bx+si],al
+00000268  add [bx+si],al
+0000026A  add [bx+si],al
+0000026C  add [bx+si],al
+0000026E  add [bx+si],al
+00000270  add [bx+si],al
+00000272  add [bx+si],al
+00000274  add [bx+si],al
+00000276  add [bx+si],al
+00000278  add [bx+si],al
+0000027A  add [bx+si],al
+0000027C  add [bx+si],al
+0000027E  add [bx+si],al
+00000280  add [bx+si],al
+00000282  add [bx+si],al
+00000284  add [bx+si],al
+00000286  add [bx+si],al
+00000288  add [bx+si],al
+0000028A  add [bx+si],al
+0000028C  add [bx+si],al
+0000028E  add [bx+si],al
+00000290  add [bx+si],al
+00000292  add [bx+si],al
+00000294  add [bx+si],al
+00000296  add [bx+si],al
+00000298  add [bx+si],al
+0000029A  add [bx+si],al
+0000029C  add [bx+si],al
+0000029E  add [bx+si],al
+000002A0  add [bx+si],al
+000002A2  add [bx+si],al
+000002A4  add [bx+si],al
+000002A6  add [bx+si],al
+000002A8  add [bx+si],al
+000002AA  add [bx+si],al
+000002AC  add [bx+si],al
+000002AE  add [bx+si],al
+000002B0  add [bx+si],al
+000002B2  add [bx+si],al
+000002B4  add [bx+si],al
+000002B6  add [bx+si],al
+000002B8  add [bx+si],al
+000002BA  add [bx+si],al
+000002BC  add [bx+si],al
+000002BE  add [bx+si],al
+000002C0  add [bx+si],al
+000002C2  add [bx+si],al
+000002C4  add [bx+si],al
+000002C6  add [bx+si],al
+000002C8  add [bx+si],al
+000002CA  add [bx+si],al
+000002CC  add [bx+si],al
+000002CE  add [bx+si],al
+000002D0  add [bx+si],al
+000002D2  add [bx+si],al
+000002D4  add [bx+si],al
+000002D6  add [bx+si],al
+000002D8  add [bx+si],al
+000002DA  add [bx+si],al
+000002DC  add [bx+si],al
+000002DE  add [bx+si],al
+000002E0  add [bx+si],al
+000002E2  add [bx+si],al
+000002E4  add [bx+si],al
+000002E6  add [bx+si],al
+000002E8  add [bx+si],al
+000002EA  add [bx+si],al
+000002EC  add [bx+si],al
+000002EE  add [bx+si],al
+000002F0  add [bx+si],al
+000002F2  add [bx+si],al
+000002F4  add [bx+si],al
+000002F6  add [bx+si],al
+000002F8  add [bx+si],al
+000002FA  add [bx+si],al
+000002FC  add [bx+si],al
+000002FE  add [bx+si],al
+00000300  add [bx+si],al
+00000302  add [bx+si],al
+00000304  add [bx+si],al
+00000306  add [bx+si],al
+00000308  add [bx+si],al
+0000030A  add [bx+si],al
+0000030C  add [bx+si],al
+0000030E  add [bx+si],al
+00000310  add [bx+si],al
+00000312  add [bx+si],al
+00000314  add [bx+si],al
+00000316  add [bx+si],al
+00000318  add [bx+si],al
+0000031A  add [bx+si],al
+0000031C  add [bx+si],al
+0000031E  add [bx+si],al
+00000320  add [bx+si],al
+00000322  add [bx+si],al
+00000324  add [bx+si],al
+00000326  add [bx+si],al
+00000328  add [bx+si],al
+0000032A  add [bx+si],al
+0000032C  add [bx+si],al
+0000032E  add [bx+si],al
+00000330  add [bx+si],al
+00000332  add [bx+si],al
+00000334  add [bx+si],al
+00000336  add [bx+si],al
+00000338  add [bx+si],al
+0000033A  add [bx+si],al
+0000033C  add [bx+si],al
+0000033E  add [bx+si],al
+00000340  add [bx+si],al
+00000342  add [bx+si],al
+00000344  add [bx+si],al
+00000346  add [bx+si],al
+00000348  add [bx+si],al
+0000034A  add [bx+si],al
+0000034C  add [bx+si],al
+0000034E  add [bx+si],al
+00000350  add [bx+si],al
+00000352  add [bx+si],al
+00000354  add [bx+si],al
+00000356  add [bx+si],al
+00000358  add [bx+si],al
+0000035A  add [bx+si],al
+0000035C  add [bx+si],al
+0000035E  add [bx+si],al
+00000360  add [bx+si],al
+00000362  add [bx+si],al
+00000364  add [bx+si],al
+00000366  add [bx+si],al
+00000368  add [bx+si],al
+0000036A  add [bx+si],al
+0000036C  add [bx+si],al
+0000036E  add [bx+si],al
+00000370  add [bx+si],al
+00000372  add [bx+si],al
+00000374  add [bx+si],al
+00000376  add [bx+si],al
+00000378  add [bx+si],al
+0000037A  add [bx+si],al
+0000037C  add [bx+si],al
+0000037E  add [bx+si],al
+00000380  add [bx+si],al
+00000382  add [bx+si],al
+00000384  add [bx+si],al
+00000386  add [bx+si],al
+00000388  add [bx+si],al
+0000038A  add [bx+si],al
+0000038C  add [bx+si],al
+0000038E  add [bx+si],al
+00000390  add [bx+si],al
+00000392  add [bx+si],al
+00000394  add [bx+si],al
+00000396  add [bx+si],al
+00000398  add [bx+si],al
+0000039A  add [bx+si],al
+0000039C  add [bx+si],al
+0000039E  add [bx+si],al
+000003A0  add [bx+si],al
+000003A2  add [bx+si],al
+000003A4  add [bx+si],al
+000003A6  add [bx+si],al
+000003A8  add [bx+si],al
+000003AA  add [bx+si],al
+000003AC  add [bx+si],al
+000003AE  add [bx+si],al
+000003B0  add [bx+si],al
+000003B2  add [bx+si],al
+000003B4  add [bx+si],al
+000003B6  add [bx+si],al
+000003B8  add [bx+si],al
+000003BA  add [bx+si],al
+000003BC  add [bx+si],al
+000003BE  add [bx+si],al
+000003C0  add [bx+si],al
+000003C2  add [bx+si],al
+000003C4  add [bx+si],al
+000003C6  add [bx+si],al
+000003C8  add [bx+si],al
+000003CA  add [bx+si],al
+000003CC  add [bx+si],al
+000003CE  add [bx+si],al
+000003D0  add [bx+si],al
+000003D2  add [bx+si],al
+000003D4  add [bx+si],al
+000003D6  add [bx+si],al
+000003D8  add [bx+si],al
+000003DA  add [bx+si],al
+000003DC  add [bx+si],al
+000003DE  add [bx+si],al
+000003E0  add [bx+si],al
+000003E2  add [bx+si],al
+000003E4  add [bx+si],al
+000003E6  add [bx+si],al
+000003E8  add [bx+si],al
+000003EA  add [bx+si],al
+000003EC  add [bx+si],al
+000003EE  add [bx+si],al
+000003F0  add [bx+si],al
+000003F2  add [bx+si],al
+000003F4  add [bx+si],al
+000003F6  add [bx+si],al
+000003F8  add [bx+si],al
+000003FA  add [bx+si],al
+000003FC  add [bx+si],al
+000003FE  add [bx+si],al
+00000400  add [bx+si],al
+00000402  add [bx+si],al
+00000404  add [bx+si],al
+00000406  add [bx+si],al
+00000408  add [bx+si],al
+0000040A  add [bx+si],al
+0000040C  add [bx+si],al
+0000040E  add [bx+si],al
+00000410  add [bx+si],al
+00000412  add [bx+si],al
+00000414  add [bx+si],al
+00000416  add [bx+si],al
+00000418  add [bx+si],al
+0000041A  add [bx+si],al
+0000041C  add [bx+si],al
+0000041E  add [bx+si],al
+00000420  add [bx+si],al
+00000422  add [bx+si],al
+00000424  add [bx+si],al
+00000426  add [bx+si],al
+00000428  add [bx+si],al
+0000042A  add [bx+si],al
+0000042C  add [bx+si],al
+0000042E  add [bx+si],al
+00000430  add [bx+si],al
+00000432  add [bx+si],al
+00000434  add [bx+si],al
+00000436  add [bx+si],al
+00000438  add [bx+si],al
+0000043A  add [bx+si],al
+0000043C  add [bx+si],al
+0000043E  add [bx+si],al
+00000440  add [bx+si],al
+00000442  add [bx+si],al
+00000444  add [bx+si],al
+00000446  add [bx+si],al
+00000448  add [bx+si],al
+0000044A  add [bx+si],al
+0000044C  add [bx+si],al
+0000044E  add [bx+si],al
+00000450  add [bx+si],al
+00000452  add [bx+si],al
+00000454  add [bx+si],al
+00000456  add [bx+si],al
+00000458  add [bx+si],al
+0000045A  add [bx+si],al
+0000045C  add [bx+si],al
+0000045E  add [bx+si],al
+00000460  add [bx+si],al
+00000462  add [bx+si],al
+00000464  add [bx+si],al
+00000466  add [bx+si],al
+00000468  add [bx+si],al
+0000046A  add [bx+si],al
+0000046C  add [bx+si],al
+0000046E  add [bx+si],al
+00000470  add [bx+si],al
+00000472  add [bx+si],al
+00000474  add [bx+si],al
+00000476  add [bx+si],al
+00000478  add [bx+si],al
+0000047A  add [bx+si],al
+0000047C  add [bx+si],al
+0000047E  add [bx+si],al
+00000480  add [bx+si],al
+00000482  add [bx+si],al
+00000484  add [bx+si],al
+00000486  add [bx+si],al
+00000488  add [bx+si],al
+0000048A  add [bx+si],al
+0000048C  add [bx+si],al
+0000048E  add [bx+si],al
+00000490  add [bx+si],al
+00000492  add [bx+si],al
+00000494  add [bx+si],al
+00000496  add [bx+si],al
+00000498  add [bx+si],al
+0000049A  add [bx+si],al
+0000049C  add [bx+si],al
+0000049E  add [bx+si],al
+000004A0  add [bx+si],al
+000004A2  add [bx+si],al
+000004A4  add [bx+si],al
+000004A6  add [bx+si],al
+000004A8  add [bx+si],al
+000004AA  add [bx+si],al
+000004AC  add [bx+si],al
+000004AE  add [bx+si],al
+000004B0  add [bx+si],al
+000004B2  add [bx+si],al
+000004B4  add [bx+si],al
+000004B6  add [bx+si],al
+000004B8  add [bx+si],al
+000004BA  add [bx+si],al
+000004BC  add [bx+si],al
+000004BE  add [bx+si],al
+000004C0  add [bx+si],al
+000004C2  add [bx+si],al
+000004C4  add [bx+si],al
+000004C6  add [bx+si],al
+000004C8  add [bx+si],al
+000004CA  add [bx+si],al
+000004CC  add [bx+si],al
+000004CE  add [bx+si],al
+000004D0  add [bx+si],al
+000004D2  add [bx+si],al
+000004D4  add [bx+si],al
+000004D6  add [bx+si],al
+000004D8  add [bx+si],al
+000004DA  add [bx+si],al
+000004DC  add [bx+si],al
+000004DE  add [bx+si],al
+000004E0  add [bx+si],al
+000004E2  add [bx+si],al
+000004E4  add [bx+si],al
+000004E6  add [bx+si],al
+000004E8  add [bx+si],al
+000004EA  add [bx+si],al
+000004EC  add [bx+si],al
+000004EE  add [bx+si],al
+000004F0  add [bx+si],al
+000004F2  inc ax                   ; image of 0000:04F2 (40h), not used
+000004F3  inc ax
+000004F4  add [bx+si],al
+000004F6  add al,0x0               ; image of 0000:04F6 (04h), not used
+000004F8  add [bx+si],al
+000004FA  add [bx+si],al
+000004FC  add [bx+si],al
+000004FE  add [bx+si],al
+00000500  add [bx+si],al
+00000502  add [bx+si],al
+;; 0505h-0510h: the driver's own variables (CS):
+;; 0505h first-channel wait-state character (BBh = none), 0507h / 0508h the two block-size
+;; characters, 0509h second-channel wait-state character, 050Ah the wait-state byte,
+;; 050Bh AAh = the wait state was asked at the keyboard, 050Ch AAh = the 2nd-channel
+;; one was, 050Dh block size (20h), 050Eh 1 = the PCI ID matched (never read),
+;; 050Fh a counter only 1376h touches, 0510h bits for the third setting byte.
+00000504  add [bp+di+0x0],bh       ; data: 0504h, 0505h BBh, 0506h, 0507h
+00000508  add [bx+si],al           ; data: 0508h, 0509h
+0000050A  add ah,cl                ; data: 050Ah, 050Bh CCh
+0000050C  int3                     ; data: 050Ch CCh
+;; 050Dh-08A0h: the auto-detected text range starts 4 bytes early: 050Dh-0510h are the
+;; variables above (20h 00 00 00), the text starts at 0511h. Loaded message (0511h),
+;; installation text ending "WAIT STATE = " (0546h), "FAIL TO LOAD" / "BETWEEN 0 AND 7"
+;; (06DEh, not reached), block-size messages (0731h, 0769h), "THE WAIT STATE FOR 2ND
+;; CHANNEL = " (079Fh), "FAIL TO LOAD" / "DRIVER CANNOT RECOGNIZE SIS CHIP!!" (07C7h),
+;; and messages nothing prints: 080Eh, 0837h, 0864h, 0891h.
+0000050D  skipping 0x394 bytes
+;; 08A1h-08ABh: 11 bytes CF 02 25 02 08 2A FF 50 F6 19 04, a diskette parameter table
+;; with 360 KB values. Not referenced. Data, shown as code.
+000008A1  iret                     ; data: diskette parameter table, not used
+000008A2  add ah,[di]
+000008A4  add cl,[bx+si]
+000008A6  sub bh,bh
+000008A8  push ax
+000008A9  neg byte [bx+di]
+000008AB  db 0x04
+;; 08ACh-0A13h: text. "PRESS ctrl-alt-del TO RE-BOOT." (not printed), "THE DRIVER HAS
+;; BEEN LOADED !" (08CFh), 08F2h word (written only by 1266h, which is not called), the
+;; bus-clock messages (not printed), "PIO MODE 3 SUPPORTED" (098Dh), "PIO MODE 3 NOT
+;; SUPPORTED" (09A8h), and the two prompts "PREFETCH BUFFER ENABLE?(Y/N)(256 times)" (09C7h)
+;; and "POST WRITE BUFFER ENABLE?(Y/N)" (09F1h), which are never printed.
+000008AC  skipping 0x168 bytes
+
+;; ===== Strategy routine (0A14h) =====
+00000A14  mov [cs:0x12],bx         ; save the request header pointer
+00000A19  mov [cs:0x14],es
+00000A1E  retf
+
+;; ===== Interrupt routine and INIT (0A1Fh) =====
+;; The DEVICE= line is read at fixed places after the first '.': '.'+5 first-channel
+;; wait state, '.'+7 '.'+8 block size in hex, '.'+10 second-channel wait state
+;; ("611B01.SYS 3 20 5"). Any command other than INIT returns "done", break 13B9h.
+00000A1F  pusha
+00000A20  push ds
+00000A21  push es
+00000A22  push cs
+00000A23  pop ds
+00000A24  mov bx,[0x12]
+00000A28  mov es,[0x14]
+00000A2C  mov al,[es:bx+0x2]       ; command code
+00000A30  push es
+00000A31  push ax
+00000A32  push cx
+00000A33  les si,[es:bx+0x12]      ; ES:SI = the DEVICE= line
+00000A37  mov cx,0x5a
+00000A3A  cmp byte [es:si],0x2e    ; find the '.'
+00000A3E  jz 0xa43
+00000A40  inc si
+00000A41  loop 0xa3a
+00000A43  mov ah,[es:si+0x5]       ; '.'+5 -> [0505h]
+00000A47  mov [cs:0x505],ah
+00000A4C  mov ah,[es:si+0x7]       ; '.'+7 -> [0507h]
+00000A50  mov [cs:0x507],ah
+00000A55  mov ah,[es:si+0x8]       ; '.'+8 -> [0508h]
+00000A59  mov [cs:0x508],ah
+00000A5E  mov ah,[es:si+0xa]       ; '.'+10 -> [0509h]: second-channel wait state
+00000A62  mov [cs:0x509],ah
+00000A67  pop cx
+00000A68  pop ax
+00000A69  pop es
+00000A6A  cmp al,0x0               ; INIT?
+00000A6C  push bx
+00000A6D  push es
+00000A6E  jz 0xa7f
+00000A70  jmp 0xd7f                ; no: status done, break 13B9h
+00000A73  mov si,0x8cf             ; "THE DRIVER HAS BEEN LOADED !": refuse to load twice
+00000A76  call 0xfd4
+00000A79  pop ax
+00000A7A  pop ds
+00000A7B  popa
+00000A7C  jmp 0xd95                ; fail: status 8103h, break CS:0000
+00000A7F  pusha
+00000A80  push ds
+00000A81  push ax
+00000A82  xor ax,ax
+00000A84  mov ds,ax
+00000A86  cmp byte [0x4f4],0x0     ; 0000:04F4 not 0: taken as an earlier copy of the driver
+00000A8B  jnz 0xa73
+00000A8D  pop ax
+00000A8E  pop ds
+00000A8F  sti
+00000A90  clc
+00000A91  popa
+00000A92  call 0x12a8              ; PCI ID check (12A8h), result not used
+00000A95  mov byte [cs:0x50d],0x20 ; [050Dh] = 20h: default block size
+00000A9B  mov si,0x546             ; installation text, ending "WAIT STATE = "
+00000A9E  call 0xfd4
+00000AA1  mov al,[cs:0x505]        ; first-channel wait-state character
+00000AA5  cmp al,0x30
+00000AA7  jnc 0xaac
+00000AA9  jmp short 0xab0
+00000AAB  nop
+00000AAC  cmp al,0x38
+00000AAE  jc 0xabe
+00000AB0  mov byte [cs:0x50b],0xaa ; not '0'-'7': ask
+00000AB6  mov ah,0x0               ; wait for a key (INT 16h)
+00000AB8  int 0x16
+00000ABA  mov [cs:0x505],al
+;; ----- Wait state n = 0-7 -> [050Ah] = F0h + n. Anything else gives F7h. -----
+00000ABE  cmp byte [cs:0x505],0x30
+00000AC4  jnz 0xacf
+00000AC6  mov byte [cs:0x50a],0xf0 ; '0': F0h
+00000ACC  jmp short 0xb3d
+00000ACE  nop
+00000ACF  cmp byte [cs:0x505],0x31
+00000AD5  jnz 0xae0
+00000AD7  mov byte [cs:0x50a],0xf1 ; '1': F1h
+00000ADD  jmp short 0xb3d
+00000ADF  nop
+00000AE0  cmp byte [cs:0x505],0x32
+00000AE6  jnz 0xaf1
+00000AE8  mov byte [cs:0x50a],0xf2 ; '2': F2h
+00000AEE  jmp short 0xb3d
+00000AF0  nop
+00000AF1  cmp byte [cs:0x505],0x33
+00000AF7  jnz 0xb02
+00000AF9  mov byte [cs:0x50a],0xf3 ; '3': F3h
+00000AFF  jmp short 0xb3d
+00000B01  nop
+00000B02  cmp byte [cs:0x505],0x34
+00000B08  jnz 0xb13
+00000B0A  mov byte [cs:0x50a],0xf4 ; '4': F4h
+00000B10  jmp short 0xb3d
+00000B12  nop
+00000B13  cmp byte [cs:0x505],0x35
+00000B19  jnz 0xb24
+00000B1B  mov byte [cs:0x50a],0xf5 ; '5': F5h
+00000B21  jmp short 0xb3d
+00000B23  nop
+00000B24  cmp byte [cs:0x505],0x36
+00000B2A  jnz 0xb35
+00000B2C  mov byte [cs:0x50a],0xf6 ; '6': F6h
+00000B32  jmp short 0xb3d
+00000B34  nop
+00000B35  mov al,0x37
+00000B37  mov byte [cs:0x50a],0xf7 ; else F7h
+00000B3D  call 0x129f              ; echo the character (129Fh)
+;; ----- Second channel: n2 = 0-7 turns [050Ah] into (n2 shl 4) + n (F0h + n minus F0h, -----
+;; E0h, ... 80h). Not '0'-'7' on the line: ask. A key that is not '0'-'7' leaves F0h + n.
+00000B40  mov al,[cs:0x509]
+00000B44  cmp byte [cs:0x509],0x30 ; '0'-'7' on the line?
+00000B4A  jc 0xb54
+00000B4C  cmp byte [cs:0x509],0x37
+00000B52  jna 0xb68
+00000B54  mov byte [cs:0x50c],0xaa ; no: [050Ch] = AAh, "THE WAIT STATE FOR 2ND CHANNEL = ", wait for a key
+00000B5A  mov si,0x79f
+00000B5D  call 0xfd4
+00000B60  mov ah,0x0
+00000B62  int 0x16
+00000B64  mov [cs:0x509],al
+00000B68  cmp byte [cs:0x509],0x30
+00000B6E  jnz 0xb79
+00000B70  sub byte [cs:0x50a],0xf0 ; '0': high nibble 0
+00000B76  jmp 0xbfd
+00000B79  cmp byte [cs:0x509],0x31
+00000B7F  jnz 0xb8a
+00000B81  sub byte [cs:0x50a],0xe0 ; '1': high nibble 1
+00000B87  jmp short 0xbfd
+00000B89  nop
+00000B8A  cmp byte [cs:0x509],0x32
+00000B90  jnz 0xb9b
+00000B92  sub byte [cs:0x50a],0xd0 ; '2': high nibble 2
+00000B98  jmp short 0xbfd
+00000B9A  nop
+00000B9B  cmp byte [cs:0x509],0x33
+00000BA1  jnz 0xbac
+00000BA3  sub byte [cs:0x50a],0xc0 ; '3': high nibble 3
+00000BA9  jmp short 0xbfd
+00000BAB  nop
+00000BAC  cmp byte [cs:0x509],0x34
+00000BB2  jnz 0xbbd
+00000BB4  sub byte [cs:0x50a],0xb0 ; '4': high nibble 4
+00000BBA  jmp short 0xbfd
+00000BBC  nop
+00000BBD  cmp byte [cs:0x509],0x35
+00000BC3  jnz 0xbce
+00000BC5  sub byte [cs:0x50a],0xa0 ; '5': high nibble 5
+00000BCB  jmp short 0xbfd
+00000BCD  nop
+00000BCE  cmp byte [cs:0x509],0x36
+00000BD4  jnz 0xbdf
+00000BD6  sub byte [cs:0x50a],0x90 ; '6': high nibble 6
+00000BDC  jmp short 0xbfd
+00000BDE  nop
+00000BDF  cmp byte [cs:0x509],0x37
+00000BE5  jnz 0xbfb
+00000BE7  sub byte [cs:0x50a],0x80 ; '7': high nibble 7
+00000BED  jmp short 0xbfd
+00000BEF  nop
+00000BF0  mov si,0x6de             ; not reached: nothing jumps here
+00000BF3  call 0xfd4
+00000BF6  pop dx
+00000BF7  pop cx
+00000BF8  jmp 0xd95
+00000BFB  mov al,0x37              ; other key: [050Ah] stays F0h + n
+00000BFD  cmp byte [cs:0x50c],0xaa ; asked: echo the key
+00000C03  jnz 0xc08
+00000C05  call 0x129f
+;; ----- Drive check and chip setup, interrupts off (0C0Ah-0C87h) -----
+00000C08  push cx
+00000C09  push dx
+00000C0A  cli                      ; interrupts off until 0C87h
+00000C0B  call 0x12e7              ; IDENTIFY, PIO 3 bit -> [0510h], SI = message (12E7h)
+00000C0E  call 0xfd4               ; "PIO MODE 3 SUPPORTED" or "NOT SUPPORTED"
+00000C11  call 0x1359              ; post-write prompt, answer fixed at 'n' (1359h)
+00000C14  mov dx,0x1f3             ; in 1F3h
+00000C17  in al,dx
+00000C18  jmp short 0xc1a
+00000C1A  mov cx,0x4               ; four reads of 1F2h
+00000C1D  mov dx,0x1f2
+00000C20  in al,dx
+00000C21  jmp short 0xc23
+00000C23  loop 0xc20
+00000C25  mov al,0xf3              ; out 1F2h, F3h
+00000C27  out dx,al
+00000C28  jmp short 0xc2a
+00000C2A  jmp short 0xc2c
+00000C2C  in al,dx                 ; in 1F2h
+00000C2D  jmp short 0xc2f
+00000C2F  cmp al,0xd3              ; D3h: a SiS chip
+00000C31  jz 0xc3e
+00000C33  mov si,0x7c7             ; "FAIL TO LOAD" / "DRIVER CANNOT RECOGNIZE SIS CHIP!!"
+00000C36  call 0xfd4
+00000C39  pop dx
+00000C3A  pop cx
+00000C3B  jmp 0xd95                ; fail (interrupts stay off)
+00000C3E  in al,dx                 ; in 1F2h
+00000C3F  jmp short 0xc41
+00000C41  mov al,[cs:0x50a]        ; 1. the wait-state byte
+00000C45  out dx,al                ; out 1F2h
+00000C46  jmp short 0xc48
+00000C48  sub al,0xf0              ; a 2nd-channel nibble set (byte below F0h)
+00000C4A  cmp al,0x10
+00000C4C  jc 0xc63
+00000C4E  cmp byte [cs:0x50c],0xaa ; and it came from the DEVICE= line:
+00000C54  jz 0xc63
+00000C56  mov si,0x79f             ;   print "THE WAIT STATE FOR 2ND CHANNEL = " and the character
+00000C59  call 0xfd4
+00000C5C  mov al,[cs:0x509]
+00000C60  call 0x129f
+00000C63  in al,dx                 ; in 1F2h
+00000C64  jmp short 0xc66
+00000C66  in al,dx                 ; in 1F2h
+00000C67  jmp short 0xc69
+00000C69  mov al,0xb5              ; 2. B5h
+00000C6B  out dx,al                ; out 1F2h, B5h
+00000C6C  jmp short 0xc6e
+00000C6E  in al,dx                 ; in 1F2h
+00000C6F  jmp short 0xc71
+00000C71  in al,dx                 ; in 1F2h
+00000C72  jmp short 0xc74
+00000C74  or al,[0x510]            ; 3. as read, OR [0510h] (02h = PIO 3)
+00000C78  out dx,al                ; out 1F2h
+00000C79  jmp short 0xc7b
+00000C7B  in al,dx                 ; in 1F2h
+00000C7C  jmp short 0xc7e
+00000C7E  in al,dx                 ; in 1F2h
+00000C7F  jmp short 0xc81
+00000C81  in al,dx                 ; in 1F2h
+00000C82  jmp short 0xc84
+00000C84  out dx,al                ; 4. out 1F2h, the value just read
+00000C85  jmp short 0xc87
+00000C87  sti                      ; interrupts on
+00000C88  pop dx
+00000C89  pop cx
+;; ----- Block size from the two characters: "4" 4, "8" 8, "10" 10h, "20" 20h, "40" 40h. -----
+;; Anything else: "THE INITIAL MAX. MULTI-SECTORS SET IN "HEX" IS 20" and 20h stays.
+00000C8A  cmp byte [cs:0x507],0x34 ; '4'
+00000C90  jnz 0xca6
+00000C92  cmp byte [cs:0x508],0x30 ; "40"?
+00000C98  jz 0xcf2
+00000C9A  mov byte [cs:0x50d],0x4  ; "4x": 4 sectors
+00000CA0  call 0x12ca              ; print it (12CAh)
+00000CA3  jmp short 0xd14
+00000CA5  nop
+00000CA6  cmp byte [cs:0x507],0x38
+00000CAC  jnz 0xcba
+00000CAE  mov byte [cs:0x50d],0x8  ; "8": 8 sectors
+00000CB4  call 0x12ca
+00000CB7  jmp short 0xd14
+00000CB9  nop
+00000CBA  cmp byte [cs:0x507],0x31
+00000CC0  jnz 0xcd6
+00000CC2  cmp byte [cs:0x508],0x30
+00000CC8  jnz 0xcd6
+00000CCA  mov byte [cs:0x50d],0x10 ; "10": 16 sectors
+00000CD0  call 0x12ca
+00000CD3  jmp short 0xd14
+00000CD5  nop
+00000CD6  cmp byte [cs:0x507],0x32
+00000CDC  jnz 0xcf2
+00000CDE  cmp byte [cs:0x508],0x30
+00000CE4  jnz 0xcf2
+00000CE6  mov byte [cs:0x50d],0x20 ; "20": 32 sectors
+00000CEC  call 0x12ca
+00000CEF  jmp short 0xd14
+00000CF1  nop
+00000CF2  cmp byte [cs:0x507],0x34
+00000CF8  jnz 0xd0e
+00000CFA  cmp byte [cs:0x508],0x30
+00000D00  jnz 0xd0e
+00000D02  mov byte [cs:0x50d],0x40 ; "40": 64 sectors
+00000D08  call 0x12ca
+00000D0B  jmp short 0xd14
+00000D0D  nop
+00000D0E  mov si,0x769             ; default message
+00000D11  call 0xfd4
+00000D14  push ds
+00000D15  push ax
+00000D16  sti
+00000D17  sub ax,ax
+00000D19  mov ds,ax
+00000D1B  mov al,0x8
+00000D1D  mov [0x4f6],al           ; 0000:04F6 = 8
+00000D20  pop ax
+00000D21  call 0xf4f               ; SET MULTIPLE for each drive (0F4Fh), carry = neither drive took it
+00000D24  jc 0xd77
+00000D26  push es
+00000D27  push ax
+00000D28  push di
+00000D29  push si
+00000D2A  mov byte [0x504],0x0     ; 0000:0504 = 0: driver on
+00000D2F  sub ax,ax
+00000D31  mov ds,ax
+00000D33  mov es,ax
+00000D35  cli
+00000D36  mov si,0x4c              ; INT 13h vector -> 0000:04FC
+00000D39  mov di,0x4fc
+00000D3C  lodsw
+00000D3D  stosw
+00000D3E  lodsw
+00000D3F  stosw
+00000D40  sub ax,ax
+00000D42  mov ds,ax
+00000D44  mov ax,0xde1             ; INT 13h = CS:0DE1h
+00000D47  mov [0x4c],ax
+00000D4A  mov ax,cs
+00000D4C  mov [0x4e],ax
+00000D4F  mov si,0xbc              ; INT 2Fh vector -> 0000:0500
+00000D52  mov di,0x500
+00000D55  lodsw
+00000D56  stosw
+00000D57  lodsw
+00000D58  stosw
+00000D59  sub ax,ax
+00000D5B  mov ds,ax
+00000D5D  mov ax,0xdab             ; INT 2Fh = CS:0DABh
+00000D60  mov [0xbc],ax
+00000D63  mov ax,cs
+00000D65  mov [0xbe],ax
+00000D68  mov si,0x511             ; "SIS VL/PCI-IDE DRIVER LOADED V2.11 08/04/94."
+00000D6B  call 0xfd4
+00000D6E  pop si
+00000D6F  pop di
+00000D70  pop ax
+00000D71  pop es
+00000D72  pop ds
+00000D73  sti
+00000D74  jmp short 0xd7f
+00000D76  nop
+00000D77  pop ds                   ; no block mode on either drive: the same message, nothing hooked
+00000D78  clc
+00000D79  mov si,0x511
+00000D7C  call 0xfd4
+00000D7F  pop es
+00000D80  pop bx
+00000D81  mov word [es:bx+0xe],0x13b9 ; break address 13B9h (all of the driver stays)
+00000D87  mov [es:bx+0x10],cs
+00000D8B  mov word [es:bx+0x3],0x100 ; status 0100h: done
+00000D91  pop es
+00000D92  pop ds
+00000D93  popa
+00000D94  retf
+00000D95  pop es
+00000D96  pop bx
+00000D97  mov word [es:bx+0xe],0x0 ; failed: break CS:0000
+00000D9D  mov [es:bx+0x10],cs
+00000DA1  mov word [es:bx+0x3],0x8103 ; status 8103h
+00000DA7  pop es
+00000DA8  pop ds
+00000DA9  popa
+00000DAA  retf
+
+;; ===== INT 2Fh handler (0DABh): turns the driver off and on around Windows =====
+;; AX=1310h: off. AX=1606h (Windows exit): on. AX=1607h with CX=0003h: off.
+;; Then on to the previous INT 2Fh (1383h).
+00000DAB  push ds
+00000DAC  push ax
+00000DAD  sub ax,ax
+00000DAF  mov ds,ax
+00000DB1  pop ax
+00000DB2  cmp ax,0x1310            ; AX = 1310h?
+00000DB5  jnz 0xdbf
+00000DB7  mov byte [0x504],0x1     ; 0000:0504 = 1: off
+00000DBC  jmp 0x1383
+00000DBF  cmp ah,0x16
+00000DC2  jnz 0xdde
+00000DC4  cmp al,0x6
+00000DC6  jnz 0xdd0
+00000DC8  mov byte [0x504],0x0     ; 1606h: on
+00000DCD  jmp 0x1383
+00000DD0  cmp al,0x7
+00000DD2  jnz 0xdde
+00000DD4  cmp cx,byte +0x3         ; 1607h with CX = 3:
+00000DD7  jnz 0xdde
+00000DD9  mov byte [0x504],0x1     ; off
+00000DDE  jmp 0x1383
+
+;; ===== INT 13h handler (0DE1h, INIT points INT 13h here) =====
+;; Only AH=02h / 03h on a drive with block mode, with 8 or more sectors, are done here,
+;; as READ MULTIPLE / WRITE MULTIPLE. Everything else goes to the previous INT 13h.
+;; Any other hard disk call (reset, set parameters, ...) records its AH in 0000:04F0 /
+;; 04F1, and the next read or write sends SET MULTIPLE again and goes to the BIOS once.
+00000DE1  push ds
+00000DE2  push ax
+00000DE3  sub ax,ax
+00000DE5  mov ds,ax
+00000DE7  pop ax
+00000DE8  cmp byte [0x504],0x0     ; 0000:0504: driver off (Windows)?
+00000DED  jnz 0xe13
+00000DEF  cmp dl,0x80              ; floppy?
+00000DF2  jc 0xe13
+00000DF4  cmp ah,0x0               ; reset
+00000DF7  jz 0xe03
+00000DF9  cmp ah,0x2               ; read
+00000DFC  jz 0xe17
+00000DFE  cmp ah,0x3               ; write
+00000E01  jz 0xe17
+00000E03  cmp dl,0x80
+00000E06  jnz 0xe0f
+00000E08  mov [0x4f0],ah           ; other: AH -> 0000:04F0 (drive 0)
+00000E0C  jmp short 0xe13
+00000E0E  nop
+00000E0F  mov [0x4f1],ah           ; or 0000:04F1 (drive 1)
+00000E13  pop ds
+00000E14  jmp 0x139f               ; -> the previous INT 13h (139Fh)
+00000E17  push ax
+00000E18  mov al,[0x4f2]           ; drive 0 block size -> 0000:04F6
+00000E1B  mov [0x4f6],al
+00000E1E  cmp dl,[0x4f4]           ; block mode on for this drive (0000:04F4 = 80h)?
+00000E22  jnz 0xe30
+00000E24  cmp [0x4f0],dl           ; and SET MULTIPLE still in force?
+00000E28  jz 0xe48
+00000E2A  call 0x1010              ; no: SET MULTIPLE again (1010h, 1F6h is not written first), then the BIOS does this call
+00000E2D  pop ax
+00000E2E  jmp short 0xe13
+00000E30  mov al,[0x4f3]           ; drive 1 block size
+00000E33  mov [0x4f6],al
+00000E36  cmp dl,[0x4f5]           ; 0000:04F5 = 81h?
+00000E3A  jnz 0xe45
+00000E3C  cmp [0x4f1],dl
+00000E40  jz 0xe48
+00000E42  call 0x1010              ; SET MULTIPLE again
+00000E45  pop ax
+00000E46  jmp short 0xe13
+00000E48  pop ax
+00000E49  cmp al,0x8               ; fewer than 8 sectors: the BIOS
+00000E4B  jc 0xe13
+;; Read or write here. DS = 0.
+00000E4D  pop ds
+00000E4E  push bx
+00000E4F  push cx
+00000E50  push dx
+00000E51  push ds
+00000E52  push es
+00000E53  push si
+00000E54  push di
+00000E55  push ax
+00000E56  sub ax,ax
+00000E58  mov ds,ax
+00000E5A  pop ax
+00000E5B  cmp ah,0x2               ; read -> 0EC5h
+00000E5E  jz 0xec5
+;; ----- Write (0E60h): WRITE MULTIPLE, a block per DRQ, 32-bit -----
+00000E60  push ax
+00000E61  call 0x1089              ; blocks, task-file image (1089h)
+00000E64  jc 0xeb7
+00000E66  mov byte [0x448],0xc5    ; WRITE MULTIPLE (C5h)
+00000E6B  call 0x10f2              ; 64K check, normalise ES:BX (10F2h)
+00000E6E  jc 0xeb7
+00000E70  call 0x1121              ; task file and command (1121h)
+00000E73  jc 0xeb7
+00000E75  call 0x119b              ; wait for DRQ (119Bh)
+00000E78  jc 0xeb7
+00000E7A  call 0x1173              ; next block size (1173h)
+00000E7D  jc 0xeb7
+00000E7F  call 0x11ba              ; rep outsd (11BAh)
+00000E82  call 0x11ea              ; wait for the interrupt (11EAh)
+00000E85  jc 0xeb7
+00000E87  mov dx,0x1f7
+00000E8A  in al,dx
+00000E8B  jmp short 0xe8d
+00000E8D  test al,0x8              ; DRQ again: next block
+00000E8F  jnz 0xe7a
+00000E91  test al,0x80             ; BSY: wait for it to clear
+00000E93  jz 0xea8
+00000E95  sub cx,cx
+00000E97  in al,dx
+00000E98  jmp short 0xe9a
+00000E9A  test al,0x8
+00000E9C  jnz 0xe7a
+00000E9E  test al,0x80
+00000EA0  jz 0xea8
+00000EA2  test al,0x1
+00000EA4  jnz 0xea8
+00000EA6  loop 0xe97
+00000EA8  call 0x1224              ; status to an error code (1224h)
+00000EAB  jnz 0xeb7
+00000EAD  test byte [0x48c],0x8
+00000EB2  jnz 0xe7a
+00000EB4  jmp short 0xf0d
+00000EB6  nop
+;; Any error: block mode off for both drives, and the call goes to the BIOS as it came.
+00000EB7  pop ax
+00000EB8  mov byte [0x4f4],0x0     ; 0000:04F4 = 0
+00000EBD  mov byte [0x4f5],0x0     ; 0000:04F5 = 0
+00000EC2  jmp short 0xf20          ; -> the previous INT 13h
+00000EC4  nop
+;; ----- Read (0EC5h): READ MULTIPLE, a block per interrupt, 32-bit -----
+00000EC5  push ax
+00000EC6  call 0x1089
+00000EC9  jc 0xeb7
+00000ECB  mov byte [0x448],0xc4    ; READ MULTIPLE (C4h)
+00000ED0  call 0x10f2
+00000ED3  jc 0xeb7
+00000ED5  call 0x1121
+00000ED8  jc 0xeb7
+00000EDA  call 0x11ea              ; wait for the interrupt
+00000EDD  jc 0xeb7
+00000EDF  call 0x119b              ; wait for DRQ
+00000EE2  jc 0xeb7
+00000EE4  call 0x1173              ; next block size
+00000EE7  jc 0xeb7
+00000EE9  call 0x11d8              ; rep insd (11D8h)
+00000EEC  mov dx,0x1f7
+00000EEF  in al,dx
+00000EF0  jmp short 0xef2
+00000EF2  test al,0x80
+00000EF4  jnz 0xeda
+00000EF6  test al,0x8
+00000EF8  jnz 0xeda
+00000EFA  call 0x1224
+00000EFD  jnz 0xeb7
+00000EFF  cmp byte [0x48c],0x50    ; status 50h: done
+00000F04  jz 0xf0d
+00000F06  test byte [0x48c],0x80
+00000F0B  jnz 0xeda
+;; Return: AH = 40:74, carry if not 0
+00000F0D  pop ax
+00000F0E  mov ah,[0x474]
+00000F12  cmp ah,0x1
+00000F15  cmc
+00000F16  pop di
+00000F17  pop si
+00000F18  pop es
+00000F19  pop ds
+00000F1A  pop dx
+00000F1B  pop cx
+00000F1C  pop bx
+00000F1D  retf 0x2                 ; return with the flags as set here
+00000F20  pop di
+00000F21  pop si
+00000F22  pop es
+00000F23  pop ds
+00000F24  pop dx
+00000F25  pop cx
+00000F26  pop bx
+00000F27  jmp 0x139f
+;; 0F2Ah-0F2Eh: not reached (nothing jumps here)
+00000F2A  pop ax
+00000F2B  pop ds
+00000F2C  retf 0x2
+;; ----- 0F2Fh: wait until the selected drive is ready. Status FFh or 00h: none (carry) -----
+00000F2F  push dx
+00000F30  push ax
+00000F31  mov dx,0x1f7
+00000F34  in al,dx
+00000F35  jmp short 0xf37
+00000F37  cmp al,0xff
+00000F39  jz 0xf47
+00000F3B  test al,0x40             ; DRDY: ready
+00000F3D  jnz 0xf4b
+00000F3F  cmp al,0x0
+00000F41  jz 0xf47
+00000F43  test al,0x80
+00000F45  jnz 0xf31
+00000F47  stc
+00000F48  jmp short 0xf4c
+00000F4A  nop
+00000F4B  clc
+00000F4C  pop ax
+00000F4D  pop dx
+00000F4E  ret
+;; ----- Block mode setup at INIT (0F4Fh). For each drive: SET MULTIPLE first with 8 -----
+;; (drive 0, from 0D1Bh) or 4 (drive 1), then with [050Dh], halving down to 4
+;; until the drive takes it (0FF0h). A result of 16 is changed to 8. Carry = neither drive.
+00000F4F  push dx
+00000F50  push ax
+00000F51  mov dx,0x1f6
+00000F54  mov al,0xa0              ; 1F6h = A0h: drive 0
+00000F56  mov ah,0x80
+00000F58  out dx,al
+00000F59  mov dl,ah
+00000F5B  call 0xf2f               ; drive there?
+00000F5E  jc 0xf83
+00000F60  call 0x1010              ; SET MULTIPLE with 0000:04F6 (8)
+00000F63  jc 0xf83
+00000F65  mov al,[cs:0x50d]
+00000F69  mov [0x4f6],al
+00000F6C  call 0xff0               ; try it, halving (0FF0h)
+00000F6F  mov al,[0x4f6]
+00000F72  cmp al,0x10              ; 16?
+00000F74  jnz 0xf7e
+00000F76  shr al,1                 ; then 8
+00000F78  mov [0x4f6],al
+00000F7B  call 0x1010
+00000F7E  mov [0x4f2],al           ; 0000:04F2 = drive 0 block size
+00000F81  jnc 0xf83
+00000F83  mov dx,0x1f6
+00000F86  mov al,0xb0              ; 1F6h = B0h: drive 1
+00000F88  mov ah,0x81
+00000F8A  out dx,al
+00000F8B  mov dl,ah
+00000F8D  call 0xf2f
+00000F90  jc 0xfb8
+00000F92  mov al,0x4               ; first 4
+00000F94  mov [0x4f6],al
+00000F97  call 0x1010
+00000F9A  jc 0xfb8
+00000F9C  mov al,[cs:0x50d]
+00000FA0  mov [0x4f6],al
+00000FA3  call 0xff0
+00000FA6  mov al,[0x4f6]
+00000FA9  cmp al,0x10
+00000FAB  jnz 0xfb5
+00000FAD  shr al,1
+00000FAF  mov [0x4f6],al
+00000FB2  call 0x1010
+00000FB5  mov [0x4f3],al           ; 0000:04F3 = drive 1 block size
+00000FB8  cmp byte [0x4f4],0x80    ; drive 0 on?
+00000FBD  jz 0xfca
+00000FBF  cmp byte [0x4f5],0x81    ; drive 1 on?
+00000FC4  jz 0xfca
+00000FC6  stc
+00000FC7  pop ax
+00000FC8  pop dx
+00000FC9  ret
+00000FCA  mov dx,0x1f6
+00000FCD  mov al,0xa0
+00000FCF  out dx,al                ; 1F6h = A0h
+00000FD0  pop ax
+00000FD1  pop dx
+00000FD2  clc
+00000FD3  ret
+;; ----- 0FD4h: print the ASCIIZ text at CS:SI (INT 10h AH=0Eh) -----
+00000FD4  push ax
+00000FD5  push bx
+00000FD6  push ds
+00000FD7  mov ah,0xf
+00000FD9  int 0x10
+00000FDB  mov ax,cs
+00000FDD  mov ds,ax
+00000FDF  lodsb
+00000FE0  or al,al
+00000FE2  jz 0xfec
+00000FE4  mov ah,0xe
+00000FE6  mov bl,0x7
+00000FE8  int 0x10
+00000FEA  jmp short 0xfdf
+00000FEC  pop ds
+00000FED  pop bx
+00000FEE  pop ax
+00000FEF  ret
+;; ----- 0FF0h: SET MULTIPLE with 0000:04F6, halving it until the drive takes it or it is below 4 -----
+00000FF0  push dx
+00000FF1  push ax
+00000FF2  mov al,[0x4f6]
+00000FF5  call 0x1010
+00000FF8  jc 0xffe
+00000FFA  clc
+00000FFB  jmp short 0x100d
+00000FFD  nop
+00000FFE  mov al,[0x4f6]
+00001001  shr al,1
+00001003  cmp al,0x4
+00001005  jc 0x100c
+00001007  mov [0x4f6],al
+0000100A  jmp short 0xff2
+0000100C  stc
+0000100D  pop ax
+0000100E  pop dx
+0000100F  ret
+;; ----- 1010h: SET MULTIPLE MODE, count 0000:04F6, drive DL (80h/81h). 1F6h is not written. -----
+;; Success: 0000:04F4 / 04F0 = 80h (or 04F5 / 04F1 = 81h). ABRT: that drive's block mode off.
+00001010  push dx
+00001011  push ax
+00001012  push cx
+00001013  mov ah,dl
+00001015  mov dx,0x1f2
+00001018  mov al,[0x4f6]           ; 1F2h = block size
+0000101B  out dx,al
+0000101C  mov byte [0x48e],0x0     ; 40:8E = 0
+00001021  in al,0xa1
+00001023  and al,0xbf              ; IRQ 14 on
+00001025  out 0xa1,al
+00001027  in al,0x21
+00001029  and al,0xfb              ; IRQ 2 (cascade) on
+0000102B  out 0x21,al
+0000102D  mov dx,0x1f7
+00001030  mov al,0xc6              ; SET MULTIPLE MODE (C6h)
+00001032  out dx,al
+00001033  jmp short 0x1035
+00001035  call 0x11ea              ; wait for the interrupt
+00001038  mov dx,0x1f7
+0000103B  in al,dx
+0000103C  jmp short 0x103e
+0000103E  test al,0x80
+00001040  jnz 0x1038
+00001042  test al,0x1              ; ERR?
+00001044  jnz 0x1049
+00001046  jmp short 0x1053
+00001048  nop
+00001049  mov dx,0x1f1
+0000104C  in al,dx
+0000104D  test al,0x4              ; ABRT: refused
+0000104F  jnz 0x1070
+00001051  jmp short 0x1015         ; other errors: send it again
+00001053  cmp ah,0x80
+00001056  jnz 0x1063
+00001058  mov [0x4f4],ah           ; drive 0: block mode on
+0000105C  mov [0x4f0],ah
+00001060  jmp short 0x106b
+00001062  nop
+00001063  mov [0x4f5],ah           ; drive 1: block mode on
+00001067  mov [0x4f1],ah
+0000106B  clc
+0000106C  pop cx
+0000106D  pop ax
+0000106E  pop dx
+0000106F  ret
+00001070  cmp ah,0x80
+00001073  jnz 0x107f
+00001075  mov byte [0x4f4],0x0
+0000107A  stc
+0000107B  pop cx
+0000107C  pop ax
+0000107D  pop dx
+0000107E  ret
+0000107F  mov byte [0x4f5],0x0
+00001084  pop cx
+00001085  pop ax
+00001086  pop dx
+00001087  stc
+00001088  ret
+;; ----- 1089h: task-file image from the INT 13h registers, in 0000:0443-0448. The head is -----
+;; DH AND 0Fh, straight to the drive (no translation). Also the block counts:
+;; 0000:04F7 = AL / block size, 04F8 = words per block, 04FA = words in the last block.
+00001089  mov [0x448],ah           ; command (replaced by C4h/C5h)
+0000108D  mov [0x443],al           ; sector count
+00001090  push ax
+00001091  push cx
+00001092  sub ah,ah
+00001094  mov cl,[0x4f6]
+00001098  idiv cl                  ; AL / block size
+0000109A  mov [0x4f7],al           ; full blocks
+0000109D  push ax
+0000109E  mov ah,0x0
+000010A0  mov al,[0x4f6]
+000010A3  mov cl,0x8
+000010A5  shl ax,cl
+000010A7  mov [0x4f8],ax           ; words per block
+000010AA  pop ax
+000010AB  mov al,ah
+000010AD  mov cl,0x8
+000010AF  shl ax,cl
+000010B1  pop cx
+000010B2  mov [0x4fa],ax           ; words in the short last block
+000010B5  mov ax,dx
+000010B7  and al,0x1
+000010B9  shl ax,1
+000010BB  shl ax,1
+000010BD  shl ax,1
+000010BF  shl ax,1
+000010C1  mov ah,dh
+000010C3  and ah,0xf
+000010C6  or ah,0xa0               ; A0h + drive + head (DH AND 0Fh)
+000010C9  or al,ah
+000010CB  mov [0x447],al           ; drive/head
+000010CE  mov [0x445],ch           ; cylinder low
+000010D2  mov al,cl
+000010D4  mov ah,cl
+000010D6  and ah,0x3f
+000010D9  mov [0x444],ah           ; sector
+000010DD  and al,0xc0
+000010DF  sub ah,ah
+000010E1  shr ax,1
+000010E3  shr ax,1
+000010E5  shr ax,1
+000010E7  shr ax,1
+000010E9  shr ax,1
+000010EB  shr ax,1
+000010ED  mov [0x446],al           ; cylinder high (CL bits 6-7)
+000010F0  pop ax
+000010F1  ret
+;; ----- 10F2h: more than 128 (80h) sectors -> AH = 09h. ES:BX normalised (BX below 10h). -----
+000010F2  cmp byte [0x443],0x80
+000010F7  ja 0x111a
+000010F9  push ax
+000010FA  push cx
+000010FB  mov ax,bx
+000010FD  shr ax,1
+000010FF  shr ax,1
+00001101  shr ax,1
+00001103  shr ax,1
+00001105  mov cx,ax
+00001107  mov ax,es
+00001109  add ax,cx
+0000110B  mov es,ax
+0000110D  mov ax,bx
+0000110F  and ax,0xf
+00001112  mov bx,ax
+00001114  mov di,ax
+00001116  pop cx
+00001117  pop ax
+00001118  clc
+00001119  ret
+0000111A  mov byte [0x474],0x9     ; AH = 09h
+0000111F  stc
+00001120  ret
+;; ----- 1121h: write the task file from 0000:0443-0448 and the command. ERR right after -----
+;; the command: SET MULTIPLE again and start over.
+00001121  push dx
+00001122  push ax
+00001123  mov al,[0x447]
+00001126  mov dx,0x1f6             ; 1F6h
+00001129  out dx,al
+0000112A  mov byte [0x48e],0x0     ; 40:8E = 0
+0000112F  in al,0xa1
+00001131  and al,0xbf              ; IRQ 14 on
+00001133  out 0xa1,al
+00001135  in al,0x21
+00001137  and al,0xfb              ; IRQ 2 on
+00001139  out 0x21,al
+0000113B  mov al,[0x443]
+0000113E  mov dx,0x1f2
+00001141  out dx,al                ; 1F2h: count
+00001142  mov al,[0x444]
+00001145  mov dx,0x1f3
+00001148  out dx,al                ; 1F3h: sector
+00001149  mov al,[0x445]
+0000114C  mov dx,0x1f4
+0000114F  out dx,al                ; 1F4h: cylinder low
+00001150  mov al,[0x446]
+00001153  mov dx,0x1f5
+00001156  out dx,al                ; 1F5h: cylinder high
+00001157  mov al,[0x448]
+0000115A  mov dx,0x1f7
+0000115D  out dx,al                ; 1F7h: command
+0000115E  jmp short 0x1160
+00001160  jmp short 0x1162
+00001162  in al,dx
+00001163  test al,0x1              ; ERR?
+00001165  jnz 0x116b
+00001167  clc
+00001168  pop ax
+00001169  pop dx
+0000116A  ret
+0000116B  stc
+0000116C  pop ax
+0000116D  pop dx
+0000116E  call 0x1010              ; SET MULTIPLE and send it again
+00001171  jmp short 0x1121
+;; ----- 1173h: next block. Carry when none is left. -----
+00001173  push ax
+00001174  mov al,[0x4f7]
+00001177  cmp al,0x1
+00001179  jnc 0x1193
+0000117B  mov ax,[0x4fa]
+0000117E  cmp ax,0x0
+00001181  jz 0x118f
+00001183  mov [0x4f8],ax
+00001186  mov word [0x4fa],0x0
+0000118C  jmp short 0x1199
+0000118E  nop
+0000118F  stc
+00001190  jmp short 0x1199
+00001192  nop
+00001193  dec al
+00001195  mov [0x4f7],al
+00001198  clc
+00001199  pop ax
+0000119A  ret
+;; ----- 119Bh: wait for DRQ (65536 polls), else AH = 80h -----
+0000119B  push cx
+0000119C  push dx
+0000119D  push ax
+0000119E  sub cx,cx
+000011A0  mov dx,0x1f7
+000011A3  in al,dx
+000011A4  jmp short 0x11a6
+000011A6  test al,0x8
+000011A8  jnz 0x11b5               ; DRQ
+000011AA  loop 0x11a3
+000011AC  mov byte [0x474],0x80
+000011B1  stc
+000011B2  jmp short 0x11b6
+000011B4  nop
+000011B5  clc
+000011B6  pop ax
+000011B7  pop dx
+000011B8  pop cx
+000011B9  ret
+;; ----- 11BAh: one block out: rep outsd, 0000:04F8 words, as dwords, from ES:DI -----
+000011BA  push cx
+000011BB  push dx
+000011BC  mov cx,[0x4f8]
+000011C0  mov dx,0x1f0
+000011C3  cld
+000011C4  push ds
+000011C5  push si
+000011C6  push es
+000011C7  pop ds
+000011C8  push di
+000011C9  pop si
+000011CA  shr cx,1                 ; bytes / 4
+000011CC  rep outsd                ; 32-bit, always
+000011CF  push si
+000011D0  pop di
+000011D1  push ds
+000011D2  pop es
+000011D3  pop si
+000011D4  pop ds
+000011D5  pop dx
+000011D6  pop cx
+000011D7  ret
+;; ----- 11D8h: one block in: rep insd, 0000:04F8 words, as dwords, to ES:DI -----
+000011D8  push cx
+000011D9  push dx
+000011DA  mov cx,[0x4f8]
+000011DE  mov dx,0x1f0
+000011E1  cld
+000011E2  shr cx,1                 ; bytes / 4
+000011E4  rep insd                 ; 32-bit, always
+000011E7  pop dx
+000011E8  pop cx
+000011E9  ret
+;; ----- 11EAh: wait for the disk interrupt. INT 15h AX=9000h, then poll 40:8E bit 7, -----
+;; 40h x 65536 tries, else AH = 80h.
+000011EA  sti
+000011EB  clc
+000011EC  push cx
+000011ED  push bx
+000011EE  push ax
+000011EF  mov cx,0xffff
+000011F2  clc
+000011F3  mov ax,0x9000            ; INT 15h AX=9000h: device busy (disk)
+000011F6  int 0x15
+000011F8  jc 0x120c
+000011FA  mov cx,0x0
+000011FD  mov bl,0x40
+000011FF  test byte [0x48e],0x80   ; 40:8E bit 7
+00001204  loope 0x11ff
+00001206  jnz 0x1215
+00001208  dec bl
+0000120A  jnz 0x11ff
+0000120C  mov byte [0x474],0x80
+00001211  stc
+00001212  jmp short 0x1220
+00001214  nop
+00001215  mov byte [0x474],0x0
+0000121A  mov byte [0x48e],0x0
+0000121F  clc
+00001220  pop ax
+00001221  pop bx
+00001222  pop cx
+00001223  ret
+;; ----- 1224h: status to an error code in 40:74. BSY or DRQ 00h, DF CCh, not DRDY AAh, -----
+;; not DSC 40h, ERR 40h (error register into 40:8D). ZF = no error.
+00001224  push ax
+00001225  push dx
+00001226  mov dx,0x1f7
+00001229  in al,dx
+0000122A  jmp short 0x122c
+0000122C  mov [0x48c],al           ; 40:8C = status
+0000122F  mov ah,0x0
+00001231  test al,0x80
+00001233  jnz 0x1251
+00001235  test al,0x8
+00001237  jnz 0x1251
+00001239  mov ah,0xcc
+0000123B  test al,0x20             ; DF
+0000123D  jnz 0x125d
+0000123F  mov ah,0xaa
+00001241  test al,0x40             ; DRDY
+00001243  jz 0x125d
+00001245  mov ah,0x40
+00001247  test al,0x10             ; DSC
+00001249  jz 0x125d
+0000124B  test al,0x1              ; ERR
+0000124D  jnz 0x125d
+0000124F  mov ah,0x0
+00001251  mov [0x474],ah
+00001255  pop dx
+00001256  pop ax
+00001257  cmp byte [0x474],0x0
+0000125C  ret
+0000125D  mov dx,0x1f1
+00001260  in al,dx
+00001261  mov [0x48d],al
+00001264  jmp short 0x1251
+;; ----- 1266h (PIT channel 2 count into [08F2h]) and 1280h (PIT channel 2 set-up): bus-clock -----
+;; timing as in S134XM1.SYS, not called here.
+00001266  cmp ah,0x0
+00001269  pusha
+0000126A  in al,0x42
+0000126C  jmp short 0x126f
+0000126E  nop
+0000126F  mov ah,al
+00001271  in al,0x42
+00001273  jmp short 0x1276
+00001275  nop
+00001276  xchg al,ah
+00001278  neg ax
+0000127A  mov [cs:0x8f2],ax
+0000127E  popa
+0000127F  ret
+00001280  pusha
+00001281  in al,0x61
+00001283  and al,0xfc
+00001285  out 0x61,al
+00001287  jmp short 0x128a
+00001289  nop
+0000128A  mov al,0xb4
+0000128C  out 0x43,al
+0000128E  jmp short 0x1291
+00001290  nop
+00001291  sub al,al
+00001293  out 0x42,al
+00001295  jmp short 0x1297
+00001297  jmp short 0x1299
+00001299  out 0x42,al
+0000129B  jmp short 0x129d
+0000129D  popa
+0000129E  ret
+;; ----- 129Fh: print the character in AL -----
+0000129F  push ax
+000012A0  mov ah,0xe
+000012A2  mov bl,0x7
+000012A4  int 0x10
+000012A6  pop ax
+000012A7  ret
+;; ----- 12A8h: PCI ID check. Configuration mechanism 1: 80000800h (bus 0, device 1, function 0, -----
+;; register 00h) to CF8h, then a dword read from CFEh (the data port is CFCh), compared with
+;; 06011039h (SiS 0601). A match sets [050Eh] = 1, which nothing reads.
+000012A8  pusha
+000012A9  mov eax,0x80000800
+000012AF  mov dx,0xcf8             ; CF8h: configuration address
+000012B2  out dx,eax
+000012B4  mov dx,0xcfe             ; CFEh, not CFCh
+000012B7  in eax,dx
+000012B9  cmp eax,0x6011039        ; 1039h:0601h?
+000012BF  jnz near 0x12c8
+000012C3  mov byte [0x50e],0x1
+000012C8  popa
+000012C9  ret
+;; ----- 12CAh: print "THE INITIAL MAX. MULTI-SECTORS YOU SET IN "HEX" IS " and the two characters -----
+000012CA  pusha
+000012CB  mov si,0x731
+000012CE  call 0xfd4
+000012D1  mov al,[cs:0x507]
+000012D5  mov ah,0xe
+000012D7  mov bl,0x7
+000012D9  int 0x10
+000012DB  mov al,[cs:0x508]
+000012DF  mov ah,0xe
+000012E1  mov bl,0x7
+000012E3  int 0x10
+000012E5  popa
+000012E6  ret
+;; ----- 12E7h: IDENTIFY DEVICE to whichever drive is selected, no status check. Words 0-53 and -----
+;; 54-64 are read, the rest is left in the drive. Word 53 bit 0 and word 64 bit 0 (PIO 3)
+;; both set: [0510h] = 02h and SI = "PIO MODE 3 SUPPORTED", else 00h and "NOT SUPPORTED".
+000012E7  push ax
+000012E8  mov di,ax
+000012EA  mov dx,0x1f7             ; IDENTIFY DEVICE (ECh)
+000012ED  mov al,0xec
+000012EF  out dx,al
+000012F0  jmp short 0x12f2
+000012F2  mov dx,0x1f0
+000012F5  call 0x132f              ; delay: 65536 writes to port 80h (132Fh)
+000012F8  mov cx,0x34              ; words 0-51
+000012FB  in ax,dx
+000012FC  jmp short 0x12fe
+000012FE  loop 0x12fb
+00001300  cmp ah,0x3               ; flags not used
+00001303  in ax,dx                 ; word 52
+00001304  jmp short 0x1306
+00001306  in ax,dx                 ; word 53
+00001307  jmp short 0x1309
+00001309  test al,0x1              ; bit 0 (words 54-58 valid)
+0000130B  jz 0x1325
+0000130D  mov cx,0xb               ; words 54-64
+00001310  in ax,dx
+00001311  jmp short 0x1313
+00001313  loop 0x1310
+00001315  test ax,0x1              ; word 64 bit 0: PIO 3
+00001318  jz 0x1325
+0000131A  mov al,0x2               ; [0510h] = 02h
+0000131C  mov [0x510],al
+0000131F  mov si,0x98d
+00001322  jmp short 0x132d
+00001324  nop
+00001325  mov al,0x0               ; [0510h] = 00h
+00001327  mov [0x510],al
+0000132A  mov si,0x9a8
+0000132D  pop ax
+0000132E  ret
+;; ----- 132Fh: delay, 65536 writes to port 80h -----
+0000132F  push cx
+00001330  mov cx,0x0
+00001333  out 0x80,al
+00001335  loop 0x1333
+00001337  pop cx
+00001338  ret
+;; ----- 1339h: prefetch prompt: a key 'y' or 'Y' sets [0510h] bit 20h. Not called. -----
+00001339  push ax
+0000133A  mov ax,0x0
+0000133D  int 0x16
+0000133F  cmp al,0x79
+00001341  jnz 0x134b
+00001343  or byte [0x510],0x20
+00001348  jmp short 0x1354
+0000134A  nop
+0000134B  cmp al,0x59
+0000134D  jnz 0x1354
+0000134F  or byte [0x510],0x20
+00001354  call 0x129f
+00001357  pop ax
+00001358  ret
+;; ----- 1359h: post-write prompt: AL is set to 'n' (6Eh) instead of a key, so bit 10h is never set. -----
+00001359  push ax
+0000135A  mov ax,0x0
+0000135D  mov al,0x6e              ; 'n', built in
+0000135F  cmp al,0x79
+00001361  jnz 0x136b
+00001363  or byte [0x510],0x10     ; [0510h] bit 10h: not reached
+00001368  jmp short 0x1374
+0000136A  nop
+0000136B  cmp al,0x59
+0000136D  jnz 0x1374
+0000136F  or byte [0x510],0x10     ; not reached
+00001374  pop ax
+00001375  ret
+;; ----- 1376h: [050Fh] + 1. Not called. -----
+00001376  push ax
+00001377  mov al,[cs:0x50f]
+0000137B  inc al
+0000137D  mov [cs:0x50f],al
+00001381  pop ax
+00001382  ret
+;; ----- 1383h: go to the previous INT 2Fh (0000:0500) with a far return -----
+00001383  pop ds
+00001384  sub sp,byte +0x4
+00001387  push ds
+00001388  push ax
+00001389  add sp,byte +0x8
+0000138C  sub ax,ax
+0000138E  mov ds,ax
+00001390  mov ax,[0x502]
+00001393  push ax
+00001394  mov ax,[0x500]
+00001397  push ax
+00001398  sub sp,byte +0x4
+0000139B  pop ax
+0000139C  pop ds
+0000139D  clc
+0000139E  retf
+;; ----- 139Fh: go to the previous INT 13h (0000:04FC) with a far return -----
+0000139F  sub sp,byte +0x4
+000013A2  push ds
+000013A3  push ax
+000013A4  add sp,byte +0x8
+000013A7  sub ax,ax
+000013A9  mov ds,ax
+000013AB  mov ax,[0x4fe]
+000013AE  push ax
+000013AF  mov ax,[0x4fc]
+000013B2  push ax
+000013B3  sub sp,byte +0x4
+000013B6  pop ax
+000013B7  pop ds
+000013B8  retf
+;; 13B9h-13FFh: zeros
+000013B9  skipping 0x47 bytes

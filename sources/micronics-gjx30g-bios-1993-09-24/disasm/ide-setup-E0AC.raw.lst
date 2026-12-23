@@ -1,0 +1,250 @@
+0000E0AC  mov ax,0x1000
+0000E0AF  mov si,ax
+0000E0B1  xor ax,ax
+0000E0B3  mov cx,0x6
+0000E0B6  push si
+0000E0B7  mov [si],al
+0000E0B9  inc si
+0000E0BA  loop 0xe0b7
+0000E0BC  pop si
+0000E0BD  mov dx,0x36ee
+0000E0C0  in al,dx
+0000E0C1  jmp short 0xe0c3
+0000E0C3  jmp short 0xe0c5
+0000E0C5  or al,0x10
+0000E0C7  out dx,al
+0000E0C8  xor bx,bx
+0000E0CA  mov dx,0x26e
+0000E0CD  cli
+0000E0CE  mov al,0x0
+0000E0D0  out dx,al
+0000E0D1  jmp short 0xe0d3
+0000E0D3  inc dx
+0000E0D4  out dx,al
+0000E0D5  jmp short 0xe0d7
+0000E0D7  out dx,al
+0000E0D8  jmp short 0xe0da
+0000E0DA  mov al,0x7f
+0000E0DC  out 0x9c,al
+0000E0DE  xor al,al
+0000E0E0  mov dx,0x103
+0000E0E3  out dx,al
+0000E0E4  jmp short 0xe0e6
+0000E0E6  jmp short 0xe0e8
+0000E0E8  jmp short 0xe0ea
+0000E0EA  jmp short 0xe0ec
+0000E0EC  jmp short 0xe0ee
+0000E0EE  mov dx,0x106
+0000E0F1  out dx,al
+0000E0F2  jmp short 0xe0f4
+0000E0F4  jmp short 0xe0f6
+0000E0F6  jmp short 0xe0f8
+0000E0F8  jmp short 0xe0fa
+0000E0FA  jmp short 0xe0fc
+0000E0FC  or al,0x10
+0000E0FE  mov dx,0x102
+0000E101  out dx,al
+0000E102  jmp short 0xe104
+0000E104  jmp short 0xe106
+0000E106  jmp short 0xe108
+0000E108  jmp short 0xe10a
+0000E10A  jmp short 0xe10c
+0000E10C  mov dx,0x3f4
+0000E10F  in al,dx
+0000E110  xor di,di
+0000E112  cmp al,0xff
+0000E114  jnz 0xe119
+0000E116  or di,byte +0x8
+0000E119  mov al,0xe
+0000E11B  call 0xe32a
+0000E11E  test al,0xc0
+0000E120  jz 0xe13f
+0000E122  mov di,0x1147
+0000E125  push si
+0000E126  push di
+0000E127  push ax
+0000E128  mov di,si
+0000E12A  mov si,0xe0a2
+0000E12D  mov cx,0x5
+0000E130  mov al,[cs:si]
+0000E133  mov [di],al
+0000E135  inc di
+0000E136  inc si
+0000E137  loop 0xe130
+0000E139  pop ax
+0000E13A  pop di
+0000E13B  pop si
+0000E13C  jmp 0xe236
+0000E13F  mov al,0x28
+0000E141  call 0xe32a
+0000E144  mov ah,al
+0000E146  and al,0x30
+0000E148  jnz 0xe150
+0000E14A  mov byte [si+0x4],0x0
+0000E14E  jmp short 0xe180
+0000E150  or di,byte +0x1
+0000E153  cmp al,0x10
+0000E155  jnz 0xe15d
+0000E157  or di,0x100
+0000E15B  jmp short 0xe165
+0000E15D  cmp al,0x20
+0000E15F  jz 0xe165
+0000E161  or di,0x200
+0000E165  and ah,0xc0
+0000E168  jnz 0xe171
+0000E16A  mov byte [si+0x4],0x0
+0000E16E  jmp short 0xe180
+0000E170  nop
+0000E171  cmp ah,0x40
+0000E174  jnz 0xe17c
+0000E176  mov byte [si+0x4],0x1
+0000E17A  jmp short 0xe180
+0000E17C  mov byte [si+0x4],0x2
+0000E180  mov al,0x29
+0000E182  call 0xe32a
+0000E185  mov ah,al
+0000E187  and al,0x3
+0000E189  jz 0xe1b8
+0000E18B  or di,byte +0x2
+0000E18E  cmp al,0x1
+0000E190  jz 0xe196
+0000E192  or di,0x800
+0000E196  mov al,ah
+0000E198  and al,0x30
+0000E19A  jz 0xe1b8
+0000E19C  or byte [si+0x1],0x10
+0000E1A0  cmp al,0x10
+0000E1A2  jnz 0xe1aa
+0000E1A4  or byte [si+0x1],0x1
+0000E1A8  jmp short 0xe1b8
+0000E1AA  cmp al,0x20
+0000E1AC  jnz 0xe1b4
+0000E1AE  or byte [si+0x1],0x2
+0000E1B2  jmp short 0xe1b8
+0000E1B4  or byte [si+0x1],0x3
+0000E1B8  mov al,ah
+0000E1BA  or di,0x1000
+0000E1BE  and al,0xc
+0000E1C0  jz 0xe1ef
+0000E1C2  or di,byte +0x4
+0000E1C5  cmp al,0x4
+0000E1C7  jnz 0xe1cf
+0000E1C9  or di,0x1000
+0000E1CD  jmp short 0xe1d3
+0000E1CF  or di,0x3000
+0000E1D3  mov al,ah
+0000E1D5  and al,0xc0
+0000E1D7  jz 0xe1ef
+0000E1D9  or byte [si+0x1],0x20
+0000E1DD  cmp al,0x40
+0000E1DF  jz 0xe1ef
+0000E1E1  cmp al,0x80
+0000E1E3  jnz 0xe1eb
+0000E1E5  or byte [si+0x1],0x8
+0000E1E9  jmp short 0xe1ef
+0000E1EB  or byte [si+0x1],0xc
+0000E1EF  push cx
+0000E1F0  push si
+0000E1F1  mov cx,0x1800
+0000E1F4  mov dx,0x1f7
+0000E1F7  in al,dx
+0000E1F8  test al,0x80
+0000E1FA  jz 0xe201
+0000E1FC  call 0xe844
+0000E1FF  loop 0xe1f4
+0000E201  pop si
+0000E202  pop cx
+0000E203  mov dx,0x1f4
+0000E206  mov al,0x55
+0000E208  out dx,al
+0000E209  out 0xed,al
+0000E20B  xor al,al
+0000E20D  in al,dx
+0000E20E  cmp al,0x55
+0000E210  jz 0xe236
+0000E212  or byte [si],0x1
+0000E215  xor ax,ax
+0000E217  mov al,0x34
+0000E219  call 0xe32a
+0000E21C  and al,0xc
+0000E21E  cmp al,0x8
+0000E220  jnz 0xe228
+0000E222  or byte [si+0x2],0x69
+0000E226  jmp short 0xe236
+0000E228  cmp al,0x0
+0000E22A  jnz 0xe232
+0000E22C  or byte [si+0x2],0x67
+0000E230  jmp short 0xe236
+0000E232  or byte [si+0x2],0x63
+0000E236  or byte [si],0x10
+0000E239  mov dx,0x26e
+0000E23C  mov al,0x0
+0000E23E  out dx,al
+0000E23F  inc dx
+0000E240  mov ax,di
+0000E242  out dx,al
+0000E243  jmp short 0xe245
+0000E245  out dx,al
+0000E246  dec dx
+0000E247  mov al,0x1
+0000E249  out dx,al
+0000E24A  inc dx
+0000E24B  xchg al,ah
+0000E24D  out dx,al
+0000E24E  jmp short 0xe250
+0000E250  out dx,al
+0000E251  mov al,0x7f
+0000E253  out 0x9c,al
+0000E255  out 0xed,al
+0000E257  mov dx,0x102
+0000E25A  mov cx,0x5
+0000E25D  push si
+0000E25E  mov al,[si]
+0000E260  out dx,al
+0000E261  jmp short 0xe263
+0000E263  jmp short 0xe265
+0000E265  jmp short 0xe267
+0000E267  jmp short 0xe269
+0000E269  jmp short 0xe26b
+0000E26B  jmp short 0xe26d
+0000E26D  jmp short 0xe26f
+0000E26F  jmp short 0xe271
+0000E271  jmp short 0xe273
+0000E273  jmp short 0xe275
+0000E275  out dx,al
+0000E276  jmp short 0xe278
+0000E278  out 0xed,al
+0000E27A  inc si
+0000E27B  inc dx
+0000E27C  loop 0xe25e
+0000E27E  pop si
+0000E27F  mov al,0xff
+0000E281  out 0x9c,al
+0000E283  mov dx,0x36ee
+0000E286  in al,dx
+0000E287  jmp short 0xe289
+0000E289  jmp short 0xe28b
+0000E28B  and al,0xef
+0000E28D  out dx,al
+0000E28E  pop si
+0000E28F  call 0x7fc1
+0000E292  popa
+0000E293  ret
+0000E294  mov dx,0x398
+0000E297  in al,dx
+0000E298  xchg al,ah
+0000E29A  in al,dx
+0000E29B  xchg al,ah
+0000E29D  cmp ax,0x88
+0000E2A0  jz 0xe2a5
+0000E2A2  mov dx,0x26e
+0000E2A5  ret
+; --- CMOS read helper ---
+0000E32A  out 0x70,al
+0000E32C  jmp short 0xe32e
+0000E32E  jmp short 0xe330
+0000E330  jmp short 0xe332
+0000E332  jmp short 0xe334
+0000E334  jmp short 0xe336
+0000E336  in al,0x71
+0000E338  ret

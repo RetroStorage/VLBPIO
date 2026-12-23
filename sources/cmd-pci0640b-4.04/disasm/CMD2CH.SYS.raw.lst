@@ -1,0 +1,116 @@
+00000000  db 0xff
+00000001  db 0xff
+00000002  db 0xff
+00000003  inc word [bx+si]
+00000005  xor byte [si],0x0
+00000008  inc cx
+00000009  add [bx+di+0x52],al
+0000000C  dec bp
+0000000D  xor cl,[bp+0x44]
+00000010  and al,0x24
+00000012  o32 add [bp+si+0x0],ah
+00000016  bound ax,[bx+si]
+00000018  bound ax,[bx+si]
+0000001A  bound ax,[bx+si]
+0000001C  bound ax,[bx+si]
+0000001E  bound ax,[bx+si]
+00000020  bound ax,[bx+si]
+00000022  bound ax,[bx+si]
+00000024  bound ax,[bx+si]
+00000026  bound ax,[bx+si]
+00000028  bound ax,[bx+si]
+0000002A  bound ax,[bx+si]
+0000002C  bound ax,[bx+si]
+0000002E  bound ax,[bx+si]
+00000030  bound ax,[bx+si]
+00000032  bound ax,[bx+si]
+00000034  mov [0x3d],bx
+00000038  mov [0x3f],es
+0000003C  retf
+0000003D  add [bx+si],al
+0000003F  add [bx+si],al
+00000041  sti
+00000042  pusha
+00000043  push ds
+00000044  push es
+00000045  les si,[0x3d]
+00000049  mov word [es:si+0x3],0x8000
+0000004F  sub bx,bx
+00000051  mov bl,[es:si+0x2]
+00000055  cmp bx,byte +0x10
+00000058  ja near 0x62
+0000005C  shl bx,1
+0000005E  jmp [bx+0x12]
+00000062  pop es
+00000063  pop ds
+00000064  popa
+00000065  retf
+00000066  push cs
+00000067  pop ds
+00000068  lea dx,[0x123]
+0000006C  mov ah,0x9
+0000006E  int 0x21
+00000070  mov dx,0xcf8
+00000073  mov al,0x10
+00000075  out dx,al
+00000076  mov dx,0xc000
+00000079  in ax,dx
+0000007A  cmp ax,0x1095
+0000007D  jnz near 0xa9
+00000081  add dx,byte +0x2
+00000084  in ax,dx
+00000085  sub dx,byte +0x2
+00000088  cmp ax,0x640
+0000008B  jnz near 0xa9
+0000008F  or dx,byte +0x51
+00000092  mov al,0x8
+00000094  out dx,al
+00000095  mov dx,0xcf8
+00000098  mov al,0x0
+0000009A  out dx,al
+0000009B  lea bx,[0x0]
+0000009F  mov [es:si+0xe],bx
+000000A3  mov [es:si+0x10],cs
+000000A7  jmp short 0x62
+000000A9  cmp ax,0x1c1c
+000000AC  jz 0x81
+000000AE  add dx,0x100
+000000B2  cmp dx,0xd000
+000000B6  jnz 0x79
+000000B8  mov eax,0x80000000
+000000BE  mov [0x11b],eax
+000000C2  mov eax,[0x11b]
+000000C6  mov dx,0xcf8
+000000C9  out dx,eax
+000000CB  mov dx,0xcfc
+000000CE  in eax,dx
+000000D0  mov [0x11f],eax
+000000D4  cmp word [0x11f],0x1095
+000000DA  jnz near 0x105
+000000DE  cmp word [0x121],0x640
+000000E4  jnz near 0x105
+000000E8  or word [0x11b],byte +0x50
+000000ED  mov eax,[0x11b]
+000000F1  mov dx,0xcf8
+000000F4  out dx,eax
+000000F6  add dx,byte +0x5
+000000F9  mov al,0x8
+000000FB  out dx,al
+000000FC  mov dx,0xcf8
+000000FF  mov ax,0x0
+00000102  out dx,ax
+00000103  jmp short 0x9b
+00000105  cmp word [0x11f],0x1c1c
+0000010B  jz 0xde
+0000010D  add byte [0x11c],0x8
+00000112  cmp word [0x11c],byte +0x0
+00000117  jnz 0xc2
+00000119  jmp short 0x9b
+0000011B  add [bx+si],al
+0000011D  add [bx+si],al
+0000011F  add [bx+si],al
+00000121  add [bx+si],al
+00000123  inc cx
+00000124  jc 0x193
+00000126  xor ch,[bp+0x64]
+00000129  or ax,0x240a

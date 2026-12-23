@@ -1,0 +1,1511 @@
+; UM85C418F.SYS (UMC UM85C418F / UM82C418 "VL BUS IDE DRIVER", version 1.07, 1993-06-10), commented.
+; Made from UM85C418F.SYS.raw.lst (tools/disasm.sh) by adding comments only; the
+; instructions are unchanged. Offsets are load-image offsets (CS:offset).
+; Lines inside data areas (the banner box, the variables at 0120h-012Ch, the drive
+; table and IDENTIFY buffers at 049Ch-08ADh, the model table at 0BEFh, the two
+; timing tables at 1051h and 106Dh) are bytes, not code; the disassembler shows
+; some of them as instructions. INIT itself starts at 1089h, inside the range the
+; data-range file marks as text (1050h-108Dh).
+;
+; Chip registers: write only. Unlock with 5Ah to port 108h, index D1h to 108h,
+; one timing byte to 109h, lock with A5h to 108h (129Eh). The byte comes from a
+; table indexed by the drive's IDENTIFY model string, one table for a slow CPU
+; and one for a fast CPU (a DIV timing loop at 12E4h). Nothing is read from 109h.
+; The driver handles only INT 13h AH=02h (read) and AH=03h (write) itself, with
+; READ/WRITE MULTIPLE and 32-bit rep insd/outsd when a 32-bit IDENTIFY read
+; matches a 16-bit one.
+
+;; ===== Device driver header (0000h) =====
+;; next FFFF:FFFF, attribute 8000h (character device), strategy 00DAh,
+;; interrupt 00E5h, name "IDEDRV$ ".
+;; 0012h-00D5h: the banner box printed at INIT (box-drawing characters C9h, CDh,
+;; BAh, BBh, C8h, BCh with CR/LF, and the three text lines at 003Ah, 0061h, 0088h:
+;; "UM82C418 VL BUS IDE DRIVER", "COPYRIGHT 1993,6,10", "VERSION 1.07"),
+;; ending with a 00h at 00D5h. Shown below as instructions.
+;; 00D6h dword: request header pointer (offset 00D6h, segment 00D8h)
+00000000  skipping 0x12 bytes
+00000012  leave
+00000013  int 0xcd
+00000015  int 0xcd
+00000017  int 0xcd
+00000019  int 0xcd
+0000001B  int 0xcd
+0000001D  int 0xcd
+0000001F  int 0xcd
+00000021  int 0xcd
+00000023  int 0xcd
+00000025  int 0xcd
+00000027  int 0xcd
+00000029  int 0xcd
+0000002B  int 0xcd
+0000002D  int 0xcd
+0000002F  int 0xcd
+00000031  int 0xcd
+00000033  int 0xcd
+00000035  int 0xbb
+00000037  or cl,[di]
+00000039  db 0xba
+0000003A  skipping 0x23 bytes
+0000005D  mov dx,0xd0a
+00000060  db 0xba
+00000061  skipping 0x23 bytes
+00000084  mov dx,0xd0a
+00000087  db 0xba
+00000088  skipping 0x23 bytes
+000000AB  mov dx,0xd0a
+000000AE  enter 0xcdcd,0xcd
+000000B2  int 0xcd
+000000B4  int 0xcd
+000000B6  int 0xcd
+000000B8  int 0xcd
+000000BA  int 0xcd
+000000BC  int 0xcd
+000000BE  int 0xcd
+000000C0  int 0xcd
+000000C2  int 0xcd
+000000C4  int 0xcd
+000000C6  int 0xcd
+000000C8  int 0xcd
+000000CA  int 0xcd
+000000CC  int 0xcd
+000000CE  int 0xcd
+000000D0  int 0xcd
+000000D2  mov sp,0xd0a
+000000D5  add [bx+si],al
+000000D7  add [bx+si],al
+000000D9  db 0x00
+;; ===== Strategy routine (00DAh) =====
+000000DA  mov [cs:0xd8],es         ; save the request header pointer
+000000DF  mov [cs:0xd6],bx
+000000E4  retf
+;; ===== Interrupt routine (00E5h) =====
+;; Command 0 (INIT) runs 1089h. Commands 01h-10h return status 0100h (done)
+;; and do nothing. Anything above 10h: status 8103h (error, done, unknown command).
+000000E5  pushf
+000000E6  push ds
+000000E7  push es
+000000E8  push ax
+000000E9  push bx
+000000EA  push cx
+000000EB  push di
+000000EC  push si
+000000ED  mov ax,[cs:0xd8]
+000000F1  mov es,ax
+000000F3  mov bx,[cs:0xd6]
+000000F8  mov al,[es:bx+0x2]       ; command code
+000000FC  or al,al
+000000FE  jnz 0x107                ; not INIT
+00000100  call 0x1089              ; INIT (1089h), carry = failed
+00000103  jc 0x111
+00000105  jmp short 0x117
+00000107  mov word [es:bx+0x3],0x100 ; status 0100h (done)
+0000010D  cmp al,0x10              ; command above 10h?
+0000010F  jna 0x117
+00000111  mov word [es:bx+0x3],0x8103 ; INIT failed or unknown command: status 8103h
+00000117  pop si
+00000118  pop di
+00000119  pop cx
+0000011A  pop bx
+0000011B  pop ax
+0000011C  pop es
+0000011D  pop ds
+0000011E  popf
+0000011F  retf
+;; ===== Resident variables (0120h-012Ch) =====
+;; 0120h byte: 1 = 16-bit transfers (rep insw/outsw), 0 = 32-bit (rep insd/outsd). Starts at 0.
+;; 0121h dword: the INT 13h vector before this driver (chained to)
+;; 0125h/0127h: DOS's saved INT 13h vector at 0070:00B4 when the driver loaded
+;; 0129h/012Ah byte: block size (sectors per READ/WRITE MULTIPLE) for drive 0 / 1. 1 = single sector.
+;; 012Bh byte: block size for the current request
+;; 012Ch byte: bit 0 = drive 0 left to the BIOS, bit 1 = drive 1 left to the BIOS
+;;   (set at INIT for a drive with fewer than 3 x 65536 sectors, 96 MB)
+;; 012Ch is shown as part of "add [bx+si-0x7f06],al": the code starts at 012Dh.
+00000120  add [bx+si],al           ; [0120h] = 0: 32-bit until the INIT compare fails
+00000122  add [bx+si],al
+00000124  add [bx+si],al
+00000126  add [bx+si],al
+00000128  add [bx+si],al
+0000012A  add [bx+si],al
+0000012C  add [bx+si-0x7f06],al    ; 012Ch is the flags byte, 012Dh is CMP DL,80h
+;; ===== INT 13h entry for one hard disk (012Dh, used when CMOS shows no drive 1) =====
+00000130  jz 0x137                 ; drive 0?
+00000132  jmp far [cs:0x121]       ; anything else -> the previous INT 13h
+00000137  test byte [cs:0x12c],0x1 ; drive 0 small (bit 0)?
+0000013D  jz 0x16d                 ; no: handle it (016Dh)
+0000013F  jmp far [cs:0x121]       ; yes -> the previous INT 13h
+;; ===== INT 13h entry for two hard disks (0144h, used when CMOS shows a drive 1) =====
+00000144  cmp dl,0x80              ; drive 0?
+00000147  jz 0x153
+00000149  cmp dl,0x81              ; drive 1?
+0000014C  jz 0x160
+0000014E  jmp far [cs:0x121]       ; other units -> the previous INT 13h
+00000153  test byte [cs:0x12c],0x1 ; drive 0 left to the BIOS?
+00000159  jz 0x16d
+0000015B  jmp far [cs:0x121]       ; yes -> the previous INT 13h
+00000160  test byte [cs:0x12c],0x2 ; drive 1 left to the BIOS?
+00000166  jz 0x16d
+00000168  jmp far [cs:0x121]       ; yes -> the previous INT 13h
+;; Re-entry check against DOS's saved INT 13h vector at 0070:00B4. If it changed
+;; since INIT, the call goes to the previous INT 13h.
+0000016D  push bx
+0000016E  push ax
+0000016F  push ds
+00000170  mov ax,0x70
+00000173  mov ds,ax
+00000175  mov ax,[0xb4]            ; 0070:00B4/00B6
+00000178  mov bx,[0xb6]
+0000017C  pop ds
+0000017D  cmp [cs:0x125],ax        ; same as at INIT?
+00000182  pop ax
+00000183  jz 0x18b
+00000185  pop bx
+00000186  jmp far [cs:0x121]       ; no -> the previous INT 13h
+0000018B  cmp [cs:0x127],bx
+00000190  pop bx
+00000191  jz 0x198
+00000193  jmp far [cs:0x121]       ; no -> the previous INT 13h
+00000198  cmp ah,0x2               ; AH=02h read
+0000019B  jnz 0x19f
+0000019D  jmp short 0x1c1
+0000019F  cmp ah,0x3               ; AH=03h write
+000001A2  jnz 0x1a6
+000001A4  jmp short 0x1c1
+000001A6  cmp ah,0x0               ; AH=00h reset
+000001A9  jz 0x1b0
+000001AB  jmp far [cs:0x121]       ; all other functions -> the previous INT 13h
+000001B0  pushf                    ; reset: the previous INT 13h first
+000001B1  call far [cs:0x121]
+000001B6  jnc 0x1bb
+000001B8  retf 0x2                 ; it failed: return with its flags
+000001BB  call 0x20e               ; then SET MULTIPLE again for each drive (020Eh)
+000001BE  retf 0x2
+;; ----- AH=02h/03h: read or write (01C1h) -----
+;; Frame at BP: [bp+10h] AX, [bp+0Eh] BX, [bp+0Ch] CX, [bp+0Ah] DX,
+;; [bp+11h] the returned AH, [bp+16h] the caller's flags. DS = 0040h.
+000001C1  push ax
+000001C2  push bx
+000001C3  push cx
+000001C4  push dx
+000001C5  push si
+000001C6  push di
+000001C7  push ds
+000001C8  push es
+000001C9  push bp
+000001CA  push ax
+000001CB  cli
+000001CC  in al,0xa1               ; unmask IRQ 14 at the slave PIC (A1h bit 6)
+000001CE  and al,0xbf
+000001D0  jmp short 0x1d2
+000001D2  out 0xa1,al
+000001D4  jmp short 0x1d6
+000001D6  in al,0x21               ; and the cascade IRQ 2 at the master PIC (21h bit 2)
+000001D8  and al,0xfb
+000001DA  jmp short 0x1dc
+000001DC  out 0x21,al
+000001DE  jmp short 0x1e0
+000001E0  sti
+000001E1  pop ax
+000001E2  mov bp,sp
+000001E4  push byte +0x40          ; DS = 0040h (BIOS data area)
+000001E6  pop ds
+000001E7  cmp ah,0x2               ; read?
+000001EA  jnz 0x1f1
+000001EC  call 0x22d               ; read (022Dh)
+000001EF  jmp short 0x1f4
+000001F1  call 0x2a7               ; write (02A7h)
+000001F4  mov [bp+0x11],ah         ; return AH = error code (0 = ok)
+000001F7  mov ax,0x201             ; carry: CF and IF set in the caller's flags
+000001FA  jc 0x201
+000001FC  and byte [bp+0x16],0xfe  ; no carry: CF clear, IF set
+00000200  dec ax
+00000201  or [bp+0x16],ax
+00000204  pop bp
+00000205  pop es
+00000206  pop ds
+00000207  pop di
+00000208  pop si
+00000209  pop dx
+0000020A  pop cx
+0000020B  pop bx
+0000020C  pop ax
+0000020D  iret
+;; ===== After a reset: SET MULTIPLE again for each drive with a block size above 1 (020Eh) =====
+0000020E  pusha
+0000020F  pushf
+00000210  xor bx,bx
+00000212  mov al,[cs:bx+0x129]     ; [0129h + unit] block size
+00000217  cmp al,0x1
+00000219  jz 0x224
+0000021B  or al,al                 ; 0 = no drive
+0000021D  jz 0x224
+0000021F  mov dl,bl
+00000221  call 0x468               ; SET MULTIPLE (0468h)
+00000224  inc bx
+00000225  cmp bx,byte +0x2
+00000228  jc 0x212
+0000022A  popf
+0000022B  popa
+0000022C  ret
+;; ===== Read (022Dh): AL sectors at CH/CL/DH from unit DL to ES:BX =====
+0000022D  push bx
+0000022E  xor bx,bx
+00000230  mov bl,dl
+00000232  sub bl,0x80
+00000235  mov bl,[cs:bx+0x129]     ; the unit's block size
+0000023A  mov [cs:0x12b],bl
+0000023F  pop bx
+00000240  mov ah,0xc4              ; READ MULTIPLE (C4h)
+00000242  cmp al,[cs:0x12b]        ; fewer sectors than one block?
+00000247  jnc 0x251
+00000249  mov ah,0x20              ; yes: READ SECTORS (20h), one sector per interrupt
+0000024B  mov byte [cs:0x12b],0x1
+00000251  call 0x3c5               ; send the command (03C5h)
+00000254  jc 0x2a6
+00000256  mov di,bx
+00000258  mov bl,al
+0000025A  call 0x327               ; wait for the interrupt (0327h)
+0000025D  jc 0x2a6
+0000025F  call 0x413               ; wait for DRQ (0413h)
+00000262  cli
+00000263  cmp bl,[cs:0x12b]        ; a whole block left?
+00000268  jc 0x27b
+0000026A  xor ch,ch
+0000026C  sub bl,[cs:0x12b]
+00000271  mov cl,[cs:0x12b]        ; a block: CX = block x 128 dwords
+00000276  shl cx,byte 0x7
+00000279  jmp short 0x283
+0000027B  xor cl,cl                ; the rest: CX = sectors x 128 dwords
+0000027D  mov ch,bl
+0000027F  shr cx,1
+00000281  xor bl,bl
+00000283  cmp byte [cs:0x120],0x1  ; 16-bit flag
+00000289  jz 0x294
+0000028B  mov dx,0x1f0             ; 1F0h data port
+0000028E  cld
+0000028F  rep insd                 ; 32-bit: rep insd
+00000292  jmp short 0x29c
+00000294  shl cx,1                 ; 16-bit: words = dwords x 2
+00000296  mov dx,0x1f0
+00000299  cld
+0000029A  rep insw                 ; rep insw
+0000029C  call 0x35e               ; check the status (035Eh)
+0000029F  sti
+000002A0  jc 0x2a6
+000002A2  or bl,bl                 ; more sectors?
+000002A4  jnz 0x25a
+000002A6  ret
+;; ===== Write (02A7h): AL sectors from ES:BX =====
+000002A7  push bx
+000002A8  xor bx,bx
+000002AA  mov bl,dl
+000002AC  sub bl,0x80
+000002AF  mov bl,[cs:bx+0x129]     ; the unit's block size
+000002B4  mov [cs:0x12b],bl
+000002B9  pop bx
+000002BA  mov ah,0xc5              ; WRITE MULTIPLE (C5h)
+000002BC  cmp al,[cs:0x12b]
+000002C1  jnc 0x2cb
+000002C3  mov ah,0x30              ; fewer sectors than one block: WRITE SECTORS (30h)
+000002C5  mov byte [cs:0x12b],0x1
+000002CB  call 0x3c5               ; send the command (03C5h)
+000002CE  jc 0x326
+000002D0  mov si,bx
+000002D2  mov bl,al
+000002D4  call 0x413               ; wait for DRQ (0413h)
+000002D7  jc 0x326
+000002D9  push ds
+000002DA  push es
+000002DB  pop ds                   ; DS = the caller's buffer segment
+000002DC  cmp bl,[cs:0x12b]        ; a whole block left?
+000002E1  jc 0x2f4
+000002E3  xor ch,ch
+000002E5  sub bl,[cs:0x12b]
+000002EA  mov cl,[cs:0x12b]
+000002EF  shl cx,byte 0x7
+000002F2  jmp short 0x2fc
+000002F4  xor cl,cl
+000002F6  mov ch,bl
+000002F8  shr cx,1
+000002FA  xor bl,bl
+000002FC  cli
+000002FD  cmp byte [cs:0x120],0x1  ; 16-bit flag
+00000303  jz 0x30e
+00000305  mov dx,0x1f0
+00000308  cld
+00000309  rep outsd                ; 32-bit: rep outsd
+0000030C  jmp short 0x316
+0000030E  mov dx,0x1f0
+00000311  shl cx,1
+00000313  cld
+00000314  rep outsw                ; 16-bit: rep outsw
+00000316  sti
+00000317  pop ds
+00000318  call 0x327               ; wait for the interrupt (0327h)
+0000031B  jc 0x326
+0000031D  call 0x35e               ; check the status (035Eh)
+00000320  jc 0x326
+00000322  or bl,bl                 ; more sectors?
+00000324  jnz 0x2d4
+00000326  ret
+;; ===== Wait for the drive's interrupt (0327h) =====
+;; INT 15h AX=9000h (device busy, disk), then poll the BIOS's hard disk
+;; interrupt flag 40:8E bit 7 (set by the BIOS's IRQ 14 handler).
+00000327  push dx
+00000328  push cx
+00000329  push bx
+0000032A  push ax
+0000032B  mov ax,0x9000            ; INT 15h AX=9000h: device busy (disk)
+0000032E  int 0x15
+00000330  sti
+00000331  jc 0x345                 ; carry: timed out
+00000333  mov bx,0x41              ; 41h x A000h polls
+00000336  mov cx,0xa000
+00000339  test byte [0x8e],0x80    ; 40:8E bit 7: interrupt happened?
+0000033E  jnz 0x34d
+00000340  loop 0x339
+00000342  dec bx
+00000343  jnz 0x339
+00000345  mov ah,0x80              ; timeout: AH = 80h
+00000347  mov [0x47],ah            ; into 40:47, not 40:74 (the BIOS's hard disk status byte), a slip for 40:74 (guess)
+0000034B  jmp short 0x357
+0000034D  mov byte [0x8e],0x0      ; clear 40:8E
+00000352  mov dx,0x1f7             ; 1F7h status: acknowledges the interrupt
+00000355  in al,dx
+00000356  clc
+00000357  pop bx
+00000358  mov al,bl
+0000035A  pop bx
+0000035B  pop cx
+0000035C  pop dx
+0000035D  ret
+;; ===== Status check (035Eh): status and error registers to an INT 13h error code in AH =====
+0000035E  push dx
+0000035F  push ax
+00000360  mov cx,0x8
+00000363  loop 0x363
+00000365  mov dx,0x3f6             ; 3F6h alternate status
+00000368  in al,dx
+00000369  mov [0x8c],al            ; 40:8C = status
+0000036C  mov ah,0xaa              ; AAh drive not ready (DRDY clear)
+0000036E  test al,0x40
+00000370  jz 0x3b7
+00000372  mov ah,0xcc              ; CCh write fault (DF set)
+00000374  test al,0x20
+00000376  jnz 0x3b7
+00000378  mov ah,0x40              ; 40h seek failed (DSC clear)
+0000037A  test al,0x10
+0000037C  jz 0x3b7
+0000037E  mov ah,0x11              ; 11h ECC corrected (CORR set)
+00000380  test al,0x4
+00000382  jnz 0x3b7
+00000384  mov ah,0x0               ; 00h ok (ERR clear)
+00000386  test al,0x1
+00000388  jz 0x3b7
+0000038A  mov dx,0x1f1             ; 1F1h error register
+0000038D  in al,dx
+0000038E  mov [0x8d],al            ; 40:8D = error
+00000391  mov ah,0xa               ; 0Ah bad sector (BBK)
+00000393  test al,0x80
+00000395  jnz 0x3b7
+00000397  mov ah,0x10              ; 10h uncorrectable ECC (UNC)
+00000399  test al,0x40
+0000039B  jnz 0x3b7
+0000039D  mov ah,0x4               ; 04h sector not found (IDNF)
+0000039F  test al,0x10
+000003A1  jnz 0x3b7
+000003A3  mov ah,0x1               ; 01h aborted command (ABRT)
+000003A5  test al,0x4
+000003A7  jnz 0x3b7
+000003A9  mov ah,0x40              ; 40h track 0 not found (TK0NF)
+000003AB  test al,0x2
+000003AD  jnz 0x3b7
+000003AF  mov ah,0x2               ; 02h address mark not found (AMNF)
+000003B1  test al,0x1
+000003B3  jnz 0x3b7
+000003B5  mov ah,0xbb              ; BBh undefined error
+000003B7  pop dx
+000003B8  mov al,dl
+000003BA  pop dx
+000003BB  or ah,ah
+000003BD  jz 0x3c0
+000003BF  stc
+000003C0  mov [0x47],ah            ; into 40:47 (see 0347h)
+000003C4  ret
+;; ===== Send a command (03C5h): AH = command, AL = count, CH/CL/DH/DL as INT 13h =====
+;; The BIOS head number goes to 1F6h unchanged, no translation (16 heads at most).
+000003C5  push ax
+000003C6  push dx
+000003C7  mov al,0x8               ; 3F6h = 08h: interrupts on (nIEN clear), bit 3 set
+000003C9  mov dx,0x3f6
+000003CC  out dx,al
+000003CD  pop dx
+000003CE  pop ax
+000003CF  call 0x443               ; wait for BSY clear (0443h)
+000003D2  jnc 0x3d5
+000003D4  ret
+000003D5  push dx
+000003D6  push ax
+000003D7  mov al,dl                ; drive bit from DL bit 0
+000003D9  and al,0x1
+000003DB  shl al,byte 0x4
+000003DE  and al,0x10
+000003E0  or al,0xa0
+000003E2  mov ah,dh                ; head from DH
+000003E4  and ah,0xf
+000003E7  or al,ah
+000003E9  mov dx,0x1f6             ; 1F6h drive/head
+000003EC  out dx,al
+000003ED  mov al,cl
+000003EF  shr al,byte 0x6          ; cylinder bits 9-8 from CL bits 7-6
+000003F2  mov dx,0x1f5             ; 1F5h cylinder high
+000003F5  out dx,al
+000003F6  mov al,ch
+000003F8  mov dx,0x1f4             ; 1F4h cylinder low
+000003FB  out dx,al
+000003FC  mov al,cl
+000003FE  and al,0x3f              ; sector from CL bits 5-0
+00000400  mov dx,0x1f3             ; 1F3h sector
+00000403  out dx,al
+00000404  pop ax
+00000405  push ax
+00000406  mov dx,0x1f2             ; 1F2h count
+00000409  out dx,al
+0000040A  xchg al,ah
+0000040C  mov dx,0x1f7             ; 1F7h command
+0000040F  out dx,al
+00000410  pop ax
+00000411  pop dx
+00000412  ret
+;; ===== Wait for DRQ (0413h), after BSY clear =====
+00000413  push dx
+00000414  push cx
+00000415  push ax
+00000416  push bx
+00000417  call 0x443               ; wait for BSY clear (0443h)
+0000041A  jc 0x43c
+0000041C  mov dx,0x1f7             ; 1F7h status
+0000041F  xor cx,cx
+00000421  mov bx,0x15e             ; 15Eh x 65536 polls
+00000424  in al,dx
+00000425  test al,0x8              ; DRQ?
+00000427  jnz 0x43b
+00000429  loop 0x424
+0000042B  dec bx
+0000042C  jnz 0x424
+0000042E  in al,dx                 ; timeout: 40:8C = status, 40:74 = 80h, carry
+0000042F  mov [0x8c],al
+00000432  mov ah,0x80
+00000434  mov [0x74],ah
+00000438  stc
+00000439  jmp short 0x43c
+0000043B  clc
+0000043C  pop bx
+0000043D  pop dx
+0000043E  mov al,dl
+00000440  pop cx
+00000441  pop dx
+00000442  ret
+;; ===== Wait for BSY clear (0443h), 10 x 65536 polls =====
+00000443  push ax
+00000444  push cx
+00000445  push dx
+00000446  push bx
+00000447  xor cx,cx
+00000449  mov bx,0xa
+0000044C  mov dx,0x1f7             ; 1F7h status
+0000044F  in al,dx
+00000450  test al,0x80             ; BSY?
+00000452  jz 0x463
+00000454  loop 0x44f
+00000456  dec bx
+00000457  jnz 0x44f
+00000459  mov [0x8c],al            ; timeout: 40:8C = status, 40:74 = 80h, carry
+0000045C  mov ah,0x80
+0000045E  mov [0x74],ah
+00000462  stc
+00000463  pop bx
+00000464  pop dx
+00000465  pop cx
+00000466  pop ax
+00000467  ret
+;; ===== SET MULTIPLE (0468h): AL = block size, DL = unit (80h/81h or 0/1) =====
+00000468  call 0x443
+0000046B  jnc 0x46e
+0000046D  ret
+0000046E  push ax
+0000046F  push dx
+00000470  and dl,0x7f
+00000473  mov ah,dl
+00000475  mov dx,0x1f2             ; 1F2h = block size
+00000478  out dx,al
+00000479  mov al,0xa0              ; 1F6h = A0h (drive 0) or B0h (drive 1)
+0000047B  or ah,ah
+0000047D  jz 0x481
+0000047F  mov al,0xb0
+00000481  mov dx,0x1f6
+00000484  out dx,al
+00000485  mov al,0xc6              ; SET MULTIPLE (C6h)
+00000487  mov dx,0x1f7
+0000048A  out dx,al
+0000048B  call 0x443               ; wait for BSY clear
+0000048E  jc 0x499
+00000490  mov dx,0x1f7
+00000493  in al,dx                 ; 1F7h status: ERR set = refused, carry
+00000494  test al,0x1
+00000496  jz 0x499
+00000498  stc
+00000499  pop dx
+0000049A  pop ax
+0000049B  ret
+;; ===== INIT data (049Ch-08ADh), not resident (the break address is 049Ch) =====
+;; 049Ch: drive table, 8 bytes per drive (drive 0 at 049Ch, drive 1 at 04A4h):
+;;   +0 cylinders (IDENTIFY word 1), +2 heads (word 3), +4 sectors per track (word 6),
+;;   +6 buffer size in KB (word 21 / 2). Shown on the drive-info screen.
+;; 04ACh: 512-byte IDENTIFY buffer (16-bit read). 06ACh: the second IDENTIFY buffer
+;;   (32-bit read of drive 0, compared with 04ACh).
+;; 08ACh/08ADh byte: chip timing byte for drive 0 / drive 1 from the timing table.
+;;   FFh = not set (no drive 1), 00h = model not in the table (then nothing is written).
+0000049C  skipping 0x410 bytes
+000008AC  db 0xff                  ; [08ACh] drive 0 timing byte, FFh at load
+000008AD  db 0xff                  ; [08ADh] drive 1 timing byte, FFh at load
+;; 08AEh-0BEEh: the drive-info screen text ("Drive 1 / Drive 2", cylinders, heads,
+;; sectors/track, buffer size, sectors/interrupt), then at 0B8Eh CR/LF, 0B91h
+;; "Hard Disk Error !!", 0BC4h "Not Installed", 0BD2h "Not supported", 0BE0h " KB",
+;; 0BE4h " [Enable] ".
+;;
+;; ===== Model table (0BEFh-104Eh): 28 entries of 40 bytes =====
+;; Each entry is the IDENTIFY model string (words 27-46), compared with the
+;; IDENTIFY buffer word by word after a byte swap (1214h). The entry's index picks
+;; the chip timing byte from 1051h (slow CPU) or 106Dh (fast CPU):
+;;   idx model            1051h 106Dh  |  idx model            1051h 106Dh
+;;    0  Conner CP3044      34h   65h   |   14 Maxtor 7345       33h   64h
+;;    1  Conner CP30084E    33h   65h   |   15 Maxtor LXT-535A   33h   64h
+;;    2  Conner CP30104     34h   65h   |   16 Maxtor LXT-340A   33h   64h
+;;    3  Conner CP30104H    34h   65h   |   17 WDC AC1210F       33h   64h
+;;    4  Conner CP30174E    34h   65h   |   18 WDC AC2170M       33h   64h
+;;    5  Conner CP3204F     33h   65h   |   19 Quantum ELS127A   34h   64h
+;;    6  Conner CP30204     33h   65h   |   20 Quantum ELS170A   33h   64h
+;;    7  Conner CP30254     33h   64h   |   21 Quantum LP105A    34h   65h
+;;    8  Conner CP3504      33h   64h   |   22 Quantum LP120A    34h   65h
+;;    9  Conner CP3544      33h   64h   |   23 Quantum LP240A    33h   64h
+;;   10  Conner CP30544     33h   64h   |   24 Seagate ST3144AT  33h   64h
+;;   11  Maxtor 7120        34h   66h   |   25 Seagate ST3120AT  33h   66h
+;;   12  Maxtor 7213        33h   64h   |   26 Seagate ST3385A   33h   64h
+;;   13  Maxtor 7245        33h   64h   |   27 Seagate ST3600A   33h   64h
+;; The table at 0E97h onwards is shown as instructions below.
+000008AE  skipping 0x5E9 bytes
+;; (0E97h: the model table continues, WDC AC1210F onwards, decoded as instructions)
+00000E97  push di
+00000E98  inc sp
+00000E99  inc bx
+00000E9A  and [bx+di+0x43],al
+00000E9D  xor [bp+si],si
+00000E9F  xor [bx+si],si
+00000EA1  inc si
+00000EA2  and [bx+si],ah
+00000EA4  and [bx+si],ah
+00000EA6  and [bx+si],ah
+00000EA8  and [bx+si],ah
+00000EAA  and [bx+si],ah
+00000EAC  and [bx+si],ah
+00000EAE  and [bx+si],ah
+00000EB0  and [bx+si],ah
+00000EB2  and [bx+si],ah
+00000EB4  and [bx+si],ah
+00000EB6  and [bx+si],ah
+00000EB8  and [bx+si],ah
+00000EBA  and [bx+si],ah
+00000EBC  and [bx+si],ah
+00000EBE  and [bx+0x44],dl
+00000EC1  inc bx
+00000EC2  and [bx+di+0x43],al
+00000EC5  xor dh,[bx+di]
+00000EC7  aaa
+00000EC8  xor [di+0x20],cl
+00000ECB  and [bx+si],ah
+00000ECD  and [bx+si],ah
+00000ECF  and [bx+si],ah
+00000ED1  and [bx+si],ah
+00000ED3  and [bx+si],ah
+00000ED5  and [bx+si],ah
+00000ED7  and [bx+si],ah
+00000ED9  and [bx+si],ah
+00000EDB  and [bx+si],ah
+00000EDD  and [bx+si],ah
+00000EDF  and [bx+si],ah
+00000EE1  and [bx+si],ah
+00000EE3  and [bx+si],ah
+00000EE5  and [bx+si],ah
+00000EE7  push cx
+00000EE8  push bp
+00000EE9  inc cx
+00000EEA  dec si
+00000EEB  push sp
+00000EEC  push bp
+00000EED  dec bp
+00000EEE  and [di+0x4c],al
+00000EF1  push bx
+00000EF2  xor [bp+si],si
+00000EF4  aaa
+00000EF5  inc cx
+00000EF6  and [bx+si],ah
+00000EF8  and [bx+si],ah
+00000EFA  and [bx+si],ah
+00000EFC  and [bx+si],ah
+00000EFE  and [bx+si],ah
+00000F00  and [bx+si],ah
+00000F02  and [bx+si],ah
+00000F04  and [bx+si],ah
+00000F06  and [bx+si],ah
+00000F08  and [bx+si],ah
+00000F0A  and [bx+si],ah
+00000F0C  and [bx+si],ah
+00000F0E  and [bx+di+0x55],dl
+00000F11  inc cx
+00000F12  dec si
+00000F13  push sp
+00000F14  push bp
+00000F15  dec bp
+00000F16  and [di+0x4c],al
+00000F19  push bx
+00000F1A  xor [bx],si
+00000F1C  xor [bx+di+0x20],al
+00000F1F  and [bx+si],ah
+00000F21  and [bx+si],ah
+00000F23  and [bx+si],ah
+00000F25  and [bx+si],ah
+00000F27  and [bx+si],ah
+00000F29  and [bx+si],ah
+00000F2B  and [bx+si],ah
+00000F2D  and [bx+si],ah
+00000F2F  and [bx+si],ah
+00000F31  and [bx+si],ah
+00000F33  and [bx+si],ah
+00000F35  and [bx+si],ah
+00000F37  push cx
+00000F38  push bp
+00000F39  inc cx
+00000F3A  dec si
+00000F3B  push sp
+00000F3C  push bp
+00000F3D  dec bp
+00000F3E  and [si+0x50],cl
+00000F41  xor [bx+si],si
+00000F43  xor ax,0x2041
+00000F46  cmp [bx+di],si
+00000F48  xor [bx+di],dh
+00000F4A  xor [bx+di],bh
+00000F4C  xor [bx+si],si
+00000F4E  xor ax,0x2020
+00000F51  and [bx+si],ah
+00000F53  and [bx+si],ah
+00000F55  and [bx+si],ah
+00000F57  and [bx+si],ah
+00000F59  and [bx+si],ah
+00000F5B  and [bx+si],ah
+00000F5D  and [bx+si],ah
+00000F5F  push cx
+00000F60  push bp
+00000F61  inc cx
+00000F62  dec si
+00000F63  push sp
+00000F64  push bp
+00000F65  dec bp
+00000F66  and [si+0x50],cl
+00000F69  xor [bp+si],si
+00000F6B  xor [bx+di+0x20],al
+00000F6E  inc di
+00000F6F  dec bp
+00000F70  xor [bp+si],si
+00000F72  xor [bx+di+0x30],al
+00000F75  xor [bx+si+0x20],bx
+00000F78  and [bx+si],ah
+00000F7A  and [bx+si],ah
+00000F7C  and [bx+si],ah
+00000F7E  and [bx+si],ah
+00000F80  and [bx+si],ah
+00000F82  and [bx+si],ah
+00000F84  and [bx+si],ah
+00000F86  and [bx+di+0x55],dl
+00000F89  inc cx
+00000F8A  dec si
+00000F8B  push sp
+00000F8C  push bp
+00000F8D  dec bp
+00000F8E  and [si+0x50],cl
+00000F91  xor dh,[si]
+00000F93  xor [bx+di+0x20],al
+00000F96  inc di
+00000F97  dec bp
+00000F98  xor dh,[si]
+00000F9A  xor [bx+di+0x30],al
+00000F9D  xor [bx+si+0x20],bx
+00000FA0  and [bx+si],ah
+00000FA2  and [bx+si],ah
+00000FA4  and [bx+si],ah
+00000FA6  and [bx+si],ah
+00000FA8  and [bx+si],ah
+00000FAA  and [bx+si],ah
+00000FAC  and [bx+si],ah
+00000FAE  and [bp+di+0x74],dh
+00000FB1  xor si,[bx+di]
+00000FB3  xor al,0x34
+00000FB5  inc cx
+00000FB6  push sp
+00000FB7  and [bx+si],ah
+00000FB9  and [bx+si],ah
+00000FBB  and [bx+si],ah
+00000FBD  and [bx+si],ah
+00000FBF  and [bx+si],ah
+00000FC1  and [bx+si],ah
+00000FC3  and [bx+si],ah
+00000FC5  and [bx+si],ah
+00000FC7  and [bx+si],ah
+00000FC9  and [bx+si],ah
+00000FCB  and [bx+si],ah
+00000FCD  and [bx+si],ah
+00000FCF  and [bx+si],ah
+00000FD1  and [bx+si],ah
+00000FD3  and [bx+si],ah
+00000FD5  and [bx+si],ah
+00000FD7  jnc 0x104d
+00000FD9  xor si,[bx+di]
+00000FDB  xor dh,[bx+si]
+00000FDD  inc cx
+00000FDE  push sp
+00000FDF  and [bx+si],ah
+00000FE1  and [bx+si],ah
+00000FE3  and [bx+si],ah
+00000FE5  and [bx+si],ah
+00000FE7  and [bx+si],ah
+00000FE9  and [bx+si],ah
+00000FEB  and [bx+si],ah
+00000FED  and [bx+si],ah
+00000FEF  and [bx+si],ah
+00000FF1  and [bx+si],ah
+00000FF3  and [bx+si],ah
+00000FF5  and [bx+si],ah
+00000FF7  and [bx+si],ah
+00000FF9  and [bx+si],ah
+00000FFB  and [bx+si],ah
+00000FFD  and [bx+si],ah
+00000FFF  push bx
+00001000  push sp
+00001001  xor si,[bp+di]
+00001003  cmp [di],dh
+00001005  inc cx
+00001006  and [bx+si],ah
+00001008  and [bx+si],ah
+0000100A  and [bx+si],ah
+0000100C  and [bx+si],ah
+0000100E  and [bx+si],ah
+00001010  and [bx+si],ah
+00001012  and [bx+si],ah
+00001014  and [bx+si],ah
+00001016  and [bx+si],ah
+00001018  and [bx+si],ah
+0000101A  and [bx+si],ah
+0000101C  and [bx+si],ah
+0000101E  and [bx+si],ah
+00001020  and [bx+si],ah
+00001022  and [bx+si],ah
+00001024  and [bx+si],ah
+00001026  and [bp+di+0x54],dl
+00001029  xor si,[0x3030]
+0000102D  inc cx
+0000102E  and [bx+si],ah
+00001030  and [bx+si],ah
+00001032  and [bx+si],ah
+00001034  and [bx+si],ah
+00001036  and [bx+si],ah
+00001038  and [bx+si],ah
+0000103A  and [bx+si],ah
+0000103C  and [bx+si],ah
+0000103E  and [bx+si],ah
+00001040  and [bx+si],ah
+00001042  and [bx+si],ah
+00001044  and [bx+si],ah
+00001046  and [bx+si],ah
+00001048  and [bx+si],ah
+0000104A  and [bx+si],ah
+0000104C  and [bx+si],ah
+;; 104Fh word: 001Ch = 28, the number of model table entries
+0000104E  and [si],bl              ; 104Eh is the last space of entry 27, 104Fh = 1Ch
+;; ===== Timing tables (1051h, 106Dh) and INIT (1089h) =====
+;; 1051h: 28 bytes, 33h or 34h, used when the CPU speed figure is below 0DACh.
+;; 106Dh: 28 bytes, 64h, 65h or 66h, used when it is 0DACh or above (faster CPU).
+;; The byte goes to chip register D1h. The high and low nibbles are merged
+;; separately for two drives (the larger of each), so each nibble is a separate
+;; setting, larger = slower (guess: active and recovery clocks, compare the AT/RT
+;; jumper figures). Their exact meaning is not known.
+;;
+;; INIT starts at 1089h ("PSQR" in the string dump = push ax/bx/cx/dx), hidden
+;; in the skipped range: 1089h push ax, 108Ah push bx, 108Bh push cx, 108Ch push dx.
+00001050  skipping 0x3D bytes
+;; ===== INIT (1089h) =====
+0000108D  push es
+0000108E  push ds
+0000108F  mov al,0x92              ; CMOS 12h (with NMI off): hard disk types
+00001091  out 0x70,al
+00001093  jmp short 0x1095
+00001095  jmp short 0x1097
+00001097  in al,0x71
+00001099  mov ah,al
+0000109B  shr al,byte 0x4          ; AL = drive 0 type (high nibble), AH = drive 1 type
+0000109E  and ah,0xf
+000010A1  or al,al
+000010A3  jnz 0x10ad               ; no drive 0 type: carry, INIT fails
+000010A5  stc
+000010A6  pop ds
+000010A7  pop es
+000010A8  pop dx
+000010A9  pop cx
+000010AA  pop bx
+000010AB  pop ax
+000010AC  ret
+000010AD  mov bx,0x12              ; print the banner box at 0012h (1523h)
+000010B0  call 0x1523
+000010B3  push cs
+000010B4  pop es
+000010B5  mov di,0x4ac             ; IDENTIFY drive 0, 16-bit, into 04ACh (15AFh)
+000010B8  mov dl,0x80
+000010BA  mov bx,0x0
+000010BD  call 0x15af
+000010C0  jnc 0x10c5
+000010C2  jmp 0x11e5               ; failed: "Hard Disk Error" (11E5h)
+000010C5  call 0x1214              ; look up the model (1214h): timing byte into 08ACh
+000010C8  mov di,0x6ac             ; IDENTIFY drive 0 again, 32-bit (BX=1), into 06ACh
+000010CB  mov dl,0x80
+000010CD  mov bx,0x1
+000010D0  call 0x15af
+000010D3  jnc 0x10d8
+000010D5  jmp 0x11e5
+000010D8  push ds
+000010D9  push cs
+000010DA  pop ds
+000010DB  mov si,0x4ac             ; compare the two reads, 256 words
+000010DE  mov di,0x6ac
+000010E1  mov cx,0x100
+000010E4  repe cmpsw
+000010E6  pop ds
+000010E7  jz 0x10ee
+000010E9  mov byte [0x120],0x1     ; differ: [0120h] = 1, 16-bit transfers
+000010EE  call 0x13e9              ; drive table and SET MULTIPLE for drive 0 (13E9h)
+000010F1  push ax
+000010F2  push dx
+000010F3  push bx
+000010F4  xor dx,dx
+000010F6  mov ax,[cs:0x49e]        ; heads x sectors
+000010FA  mov bx,[cs:0x4a0]
+000010FF  mul bx
+00001101  mov bx,[cs:0x49c]        ; x cylinders
+00001106  mul bx
+00001108  cmp dl,0x3               ; 3 x 65536 sectors (96 MB) or more?
+0000110B  jnc 0x1113
+0000110D  or byte [cs:0x12c],0x1   ; no: [012Ch] bit 0, drive 0 left to the BIOS
+00001113  pop bx
+00001114  pop dx
+00001115  pop ax
+00001116  mov al,0x92              ; CMOS 12h again
+00001118  out 0x70,al
+0000111A  jmp short 0x111c
+0000111C  jmp short 0x111e
+0000111E  in al,0x71
+00001120  and al,0xf               ; drive 1 type?
+00001122  or al,al
+00001124  jz 0x1161
+00001126  mov dl,0x81              ; drive 1: IDENTIFY, 16-bit only
+00001128  mov di,0x4ac
+0000112B  mov bx,0x0
+0000112E  call 0x15af
+00001131  jnc 0x1136
+00001133  jmp 0x11e5
+00001136  call 0x1214              ; model lookup: timing byte into 08ADh
+00001139  call 0x13e9              ; drive table and SET MULTIPLE for drive 1
+0000113C  push ax
+0000113D  push dx
+0000113E  push bx
+0000113F  xor dx,dx
+00001141  mov ax,[cs:0x4a6]
+00001145  mov bx,[cs:0x4a8]
+0000114A  mul bx
+0000114C  mov bx,[cs:0x4a4]
+00001151  mul bx
+00001153  cmp dl,0x3               ; under 96 MB?
+00001156  jnc 0x115e
+00001158  or byte [cs:0x12c],0x2   ; [012Ch] bit 1, drive 1 left to the BIOS
+0000115E  pop bx
+0000115F  pop dx
+00001160  pop ax
+00001161  call 0x129e              ; program the chip, register D1h (129Eh)
+00001164  mov bx,0xb8e             ; CR/LF twice
+00001167  call 0x1523
+0000116A  mov bx,0xb8e
+0000116D  call 0x1523
+00001170  call 0x1454              ; drive-info screen (1454h)
+00001173  cli
+00001174  mov ax,0x3513            ; INT 21h AH=35h: get the INT 13h vector
+00001177  int 0x21
+00001179  mov di,0x121             ; into 0121h
+0000117C  mov [di],bx
+0000117E  mov [di+0x2],es
+00001181  push byte +0x0
+00001183  pop es
+00001184  mov si,0x4c              ; 0000:004C = INT 13h vector
+00001187  mov al,0x92              ; CMOS 12h: one or two drives?
+00001189  out 0x70,al
+0000118B  jmp short 0x118d
+0000118D  jmp short 0x118f
+0000118F  in al,0x71
+00001191  mov ah,al
+00001193  shr al,byte 0x4
+00001196  and ah,0xf
+00001199  or ah,ah
+0000119B  jnz 0x11a2
+0000119D  mov ax,0x12d             ; one drive: the handler at 012Dh
+000011A0  jmp short 0x11a5
+000011A2  mov ax,0x144             ; two drives: the handler at 0144h
+000011A5  xchg [es:si],ax          ; set INT 13h
+000011A8  mov ax,cs
+000011AA  xchg [es:si+0x2],ax
+000011AE  sti
+000011AF  push ds                  ; save 0070:00B4 (DOS's saved INT 13h)
+000011B0  mov ax,0x70
+000011B3  mov ds,ax
+000011B5  mov ax,[0xb4]
+000011B8  mov bx,[0xb6]
+000011BC  pop ds
+000011BD  mov [cs:0x125],ax
+000011C1  mov [cs:0x127],bx
+000011C6  mov di,[cs:0xd6]         ; request header
+000011CB  mov ax,[cs:0xd8]
+000011CF  mov es,ax
+000011D1  mov ax,0x49c             ; break address CS:049Ch: the INIT data and code go
+000011D4  mov [es:di+0xe],ax
+000011D8  mov ax,cs
+000011DA  mov [es:di+0x10],ax
+000011DE  pop ds
+000011DF  pop es
+000011E0  pop dx
+000011E1  pop cx
+000011E2  pop bx
+000011E3  pop ax
+000011E4  ret
+000011E5  mov bx,0xb91             ; error: "Hard Disk Error !!" and "Press any key"
+000011E8  call 0x1523
+000011EB  mov ah,0x0               ; wait for a key
+000011ED  int 0x16
+000011EF  mov bx,0xb8e
+000011F2  call 0x1523
+000011F5  mov di,[cs:0xd6]
+000011FA  mov ax,[cs:0xd8]
+000011FE  mov es,ax
+00001200  mov byte [es:di+0xd],0x0 ; 0 units, break address CS:0000, carry (status 8103h)
+00001205  mov word [es:di+0xe],0x0
+0000120B  mov ax,cs
+0000120D  mov [es:di+0x10],ax
+00001211  stc
+00001212  jmp short 0x11de
+;; ===== Model lookup (1214h): IDENTIFY model at 04ACh+36h against the table at 0BEFh =====
+;; DL = 80h/81h. Sets 08ACh/08ADh to the timing byte, or 00h if no entry matches.
+00001214  push es
+00001215  push ds
+00001216  push si
+00001217  push di
+00001218  push cx
+00001219  push bx
+0000121A  push ax
+0000121B  push bp
+0000121C  cld
+0000121D  push cs
+0000121E  pop ds
+0000121F  push cs
+00001220  pop es
+00001221  mov bx,0x0               ; BX = entry index
+00001224  mov si,0x4ac             ; IDENTIFY word 27 (model string)
+00001227  add si,byte +0x36
+0000122A  mov di,0xbef             ; the model table
+0000122D  mov ax,di
+0000122F  mov bp,[cs:0x104f]       ; BP = 1Ch entries
+00001234  mov cx,0x14              ; 20 words
+00001237  push ax
+00001238  push dx
+00001239  mov ax,[si]
+0000123B  xchg al,ah               ; byte swap
+0000123D  mov dx,[cs:di]
+00001240  cmp ax,dx
+00001242  jnz 0x124e
+00001244  add si,byte +0x2
+00001247  add di,byte +0x2
+0000124A  loop 0x1239              ; all 20 words match: found
+0000124C  jmp short 0x1274
+0000124E  pop dx
+0000124F  pop ax
+00001250  dec bp                   ; next entry, none left?
+00001251  jnz 0x1266
+00001253  cmp dl,0x80
+00001256  jnz 0x125f
+00001258  mov byte [0x8ac],0x0     ; not found: [08ACh] = 0, chip left alone
+0000125D  jmp short 0x1295
+0000125F  mov byte [0x8ad],0x0     ; not found: [08ADh] = 0
+00001264  jmp short 0x1295
+00001266  mov si,0x4ac             ; next 40-byte entry
+00001269  add si,byte +0x36
+0000126C  add ax,byte +0x28
+0000126F  mov di,ax
+00001271  inc bx
+00001272  jmp short 0x1234
+00001274  pop dx
+00001275  pop ax
+00001276  push cs
+00001277  pop ds
+00001278  mov si,0x1051            ; the slow-CPU table
+0000127B  call 0x12e4              ; CPU speed figure (12E4h): carry = fast
+0000127E  jnc 0x1283
+00001280  mov si,0x106d            ; fast CPU: the table at 106Dh
+00001283  add bx,si
+00001285  mov al,[cs:bx]           ; timing byte for this model
+00001288  cmp dl,0x80
+0000128B  jnz 0x1292
+0000128D  mov [0x8ac],al           ; drive 0: [08ACh]
+00001290  jmp short 0x1295
+00001292  mov [0x8ad],al           ; drive 1: [08ADh]
+00001295  pop bp
+00001296  pop ax
+00001297  pop bx
+00001298  pop cx
+00001299  pop di
+0000129A  pop si
+0000129B  pop ds
+0000129C  pop es
+0000129D  ret
+;; ===== Program chip register D1h (129Eh) =====
+;; Unlock 5Ah to 108h, index D1h to 108h, the byte to 109h, lock A5h to 108h.
+;; Written only when drive 0 and (if present) drive 1 are both in the model
+;; table. With two drives, each nibble is the larger of the two drives' nibbles.
+0000129E  push dx
+0000129F  push bx
+000012A0  mov dx,0x108             ; 108h: unlock / index port
+000012A3  mov al,0x5a              ; 5Ah: unlock
+000012A5  out dx,al
+000012A6  mov al,0xd1              ; index D1h
+000012A8  out dx,al
+000012A9  inc dl                   ; DX = 109h, data port
+000012AB  mov al,[0x8ac]           ; drive 0 timing byte
+000012AE  mov ah,[0x8ad]           ; drive 1 timing byte
+000012B2  or al,al                 ; drive 0 not in the table: write nothing
+000012B4  jz 0x12dc
+000012B6  or ah,ah                 ; drive 1 not in the table: write nothing
+000012B8  jz 0x12dc
+000012BA  cmp ah,0xff              ; no drive 1: drive 0's byte as it is
+000012BD  jz 0x12db
+000012BF  mov bx,ax                ; high nibbles: take the larger
+000012C1  and bx,0xf0f0
+000012C5  cmp bh,bl
+000012C7  jna 0x12cd
+000012C9  and al,0xf
+000012CB  or al,bh
+000012CD  mov bx,ax                ; low nibbles: take the larger
+000012CF  and bx,0xf0f
+000012D3  cmp bh,bl
+000012D5  jna 0x12db
+000012D7  and al,0xf0
+000012D9  or al,bh
+000012DB  out dx,al                ; 109h = the timing byte (register D1h)
+000012DC  dec dl                   ; DX = 108h
+000012DE  mov al,0xa5              ; A5h: lock
+000012E0  out dx,al
+000012E1  pop bx
+000012E2  pop dx
+000012E3  ret
+;; ===== CPU speed figure (12E4h): carry = fast (figure 0DACh or more) =====
+;; PIT channel 2, gated by port 61h bit 0, times 62 x 32 DIVs and then 62 DIVs.
+;; The figure is 005A4000h / (the difference in PIT counts), so it grows with the
+;; CPU clock. It measures the CPU, not the VL-bus clock. Port EAh is written only
+;; as a delay. The figure's high byte goes to port 80h (POST display).
+000012E4  push si
+000012E5  push ax
+000012E6  push di
+000012E7  push bx
+000012E8  push dx
+000012E9  push cx
+000012EA  cli
+000012EB  mov al,0xfc              ; 61h = FCh: channel 2 gate off, speaker off
+000012ED  out 0x61,al
+000012EF  mov al,0xb4              ; 43h = B4h: channel 2, low/high byte, mode 2
+000012F1  out 0x43,al
+000012F3  out 0xea,ax              ; port EAh: delay
+000012F5  xor al,al                ; count 0 (65536)
+000012F7  out 0x42,al
+000012F9  out 0xea,ax
+000012FB  out 0x42,al
+000012FD  mov di,0x7aaa
+00001300  mov bx,0x5555
+00001303  xor dx,dx
+00001305  mov cx,0x3e              ; 62 rounds
+00001308  mov al,0xfd              ; gate on: count starts
+0000130A  out 0x61,al
+0000130C  mov ax,di                ; 32 DIVs per round
+0000130E  div bx
+00001310  mov ax,di
+00001312  div bx
+00001314  mov ax,di
+00001316  div bx
+00001318  mov ax,di
+0000131A  div bx
+0000131C  mov ax,di
+0000131E  div bx
+00001320  mov ax,di
+00001322  div bx
+00001324  mov ax,di
+00001326  div bx
+00001328  mov ax,di
+0000132A  div bx
+0000132C  mov ax,di
+0000132E  div bx
+00001330  mov ax,di
+00001332  div bx
+00001334  mov ax,di
+00001336  div bx
+00001338  mov ax,di
+0000133A  div bx
+0000133C  mov ax,di
+0000133E  div bx
+00001340  mov ax,di
+00001342  div bx
+00001344  mov ax,di
+00001346  div bx
+00001348  mov ax,di
+0000134A  div bx
+0000134C  mov ax,di
+0000134E  div bx
+00001350  mov ax,di
+00001352  div bx
+00001354  mov ax,di
+00001356  div bx
+00001358  mov ax,di
+0000135A  div bx
+0000135C  mov ax,di
+0000135E  div bx
+00001360  mov ax,di
+00001362  div bx
+00001364  mov ax,di
+00001366  div bx
+00001368  mov ax,di
+0000136A  div bx
+0000136C  mov ax,di
+0000136E  div bx
+00001370  mov ax,di
+00001372  div bx
+00001374  mov ax,di
+00001376  div bx
+00001378  mov ax,di
+0000137A  div bx
+0000137C  mov ax,di
+0000137E  div bx
+00001380  mov ax,di
+00001382  div bx
+00001384  mov ax,di
+00001386  div bx
+00001388  mov ax,di
+0000138A  div bx
+0000138C  mov ax,di
+0000138E  div bx
+00001390  dec cx
+00001391  jz 0x1396
+00001393  jmp 0x130c
+00001396  mov al,0xfc              ; gate off
+00001398  out 0x61,al
+0000139A  in al,0x42               ; read the count
+0000139C  out 0xea,ax
+0000139E  mov ah,al
+000013A0  in al,0x42
+000013A2  xchg ah,al
+000013A4  mov si,ax                ; SI = count after 62 x 32 DIVs
+000013A6  xor dx,dx
+000013A8  mov cx,0x3e              ; then 62 single DIVs
+000013AB  mov al,0xfd
+000013AD  out 0x61,al
+000013AF  mov ax,di
+000013B1  div bx
+000013B3  dec cx
+000013B4  jz 0x13b8
+000013B6  jmp short 0x13af
+000013B8  mov al,0xfc
+000013BA  out 0x61,al
+000013BC  in al,0x42
+000013BE  out 0xea,ax
+000013C0  mov ah,al
+000013C2  in al,0x42
+000013C4  xchg ah,al
+000013C6  mov cx,ax                ; CX = count after 62 DIVs
+000013C8  sub cx,si                ; CX = PIT ticks for the difference
+000013CA  mov ax,0x4000            ; DX:AX = 005A4000h
+000013CD  mov dx,0x5a
+000013D0  div cx                   ; AX = 005A4000h / ticks
+000013D2  sti
+000013D3  cmp ax,0xdac             ; 0DACh (3500) or more: fast CPU, carry
+000013D6  jc 0x13db
+000013D8  stc
+000013D9  jmp short 0x13dc
+000013DB  clc
+000013DC  push ax
+000013DD  xchg ah,al
+000013DF  out 0x80,al              ; port 80h = high byte of the figure
+000013E1  pop ax
+000013E2  pop cx
+000013E3  pop dx
+000013E4  pop bx
+000013E5  pop di
+000013E6  pop ax
+000013E7  pop si
+000013E8  ret
+;; ===== Drive table and block size (13E9h): DL = 80h/81h, IDENTIFY at 04ACh =====
+000013E9  mov si,0x4ac
+000013EC  mov di,0x49c             ; drive 0 entry at 049Ch
+000013EF  cmp dl,0x80
+000013F2  jz 0x13f7
+000013F4  mov di,0x4a4             ; drive 1 entry at 04A4h
+000013F7  mov ax,[es:si+0x2]       ; word 1: cylinders
+000013FB  mov [es:di],ax
+000013FE  mov ax,[es:si+0x6]       ; word 3: heads
+00001402  mov [es:di+0x2],ax
+00001406  mov ax,[es:si+0xc]       ; word 6: sectors per track
+0000140A  mov [es:di+0x4],ax
+0000140E  mov ax,[es:si+0x2a]      ; word 21: buffer size in sectors, / 2 = KB
+00001412  shr ax,1
+00001414  mov [es:di+0x6],ax
+00001418  mov al,[es:si+0x5e]      ; word 47 low byte: maximum block size
+0000141C  or al,al
+0000141E  jnz 0x1422
+00001420  mov al,0x1               ; 0: 1 (no READ/WRITE MULTIPLE)
+00001422  cmp al,0x8               ; above 8: halved (16 -> 8)
+00001424  jna 0x1428
+00001426  shr al,1
+00001428  mov di,0x129             ; block size into 0129h/012Ah
+0000142B  cmp dl,0x80
+0000142E  jz 0x1436
+00001430  mov [es:di+0x1],al
+00001434  jmp short 0x1439
+00001436  mov [es:di],al
+00001439  cmp al,0x1               ; 1: done
+0000143B  jnz 0x143e
+0000143D  ret
+0000143E  call 0x468               ; SET MULTIPLE (0468h)
+00001441  jc 0x1444
+00001443  ret
+00001444  cmp dl,0x80              ; refused: block size 1
+00001447  jz 0x144f
+00001449  mov byte [es:di+0x1],0x1
+0000144E  ret
+0000144F  mov byte [es:di],0x1
+00001453  ret
+;; ===== Drive-info screen (1454h) =====
+;; Cylinders, heads, sectors per track, buffer size (KB) and block size for each
+;; drive in CMOS, "Not supported" for block size 1, "Not Installed" for no drive 1.
+00001454  mov bx,0x8ae             ; the screen's text at 08AEh
+00001457  call 0x1523
+0000145A  mov ah,0x3               ; INT 10h AH=03h: cursor position
+0000145C  mov bh,0x0
+0000145E  int 0x10
+00001460  sub dh,0xa
+00001463  mov dl,0x0
+00001465  mov al,0x92              ; CMOS 12h: drive types
+00001467  out 0x70,al
+00001469  jmp short 0x146b
+0000146B  jmp short 0x146d
+0000146D  in al,0x71
+0000146F  mov ah,al
+00001471  shr al,byte 0x4
+00001474  and ah,0xf
+00001477  mov bx,0x0
+0000147A  add dx,0x12a
+0000147E  call 0x15a2
+00001481  push ax
+00001482  push bx
+00001483  push dx
+00001484  shl bx,byte 0x3
+00001487  mov ax,[cs:bx+0x49c]     ; drive table entry: cylinders
+0000148C  call 0x1539
+0000148F  add dx,0x100
+00001493  call 0x15a2
+00001496  mov ax,[cs:bx+0x49e]     ; heads
+0000149B  call 0x1539
+0000149E  add dx,0x100
+000014A2  call 0x15a2
+000014A5  mov ax,[cs:bx+0x4a0]     ; sectors per track
+000014AA  call 0x1539
+000014AD  add dx,0x100
+000014B1  call 0x15a2
+000014B4  mov ax,[cs:bx+0x4a2]     ; buffer size
+000014B9  call 0x1539
+000014BC  push bx
+000014BD  mov bx,0xbe0             ; " KB"
+000014C0  call 0x1523
+000014C3  pop bx
+000014C4  add dx,0x100
+000014C8  call 0x15a2
+000014CB  xor ah,ah
+000014CD  mov al,[cs:0x129]        ; block size, drive 0
+000014D1  or bx,bx
+000014D3  jz 0x14d9
+000014D5  mov al,[cs:0x12a]        ; block size, drive 1
+000014D9  cmp ax,byte +0x1         ; 1?
+000014DC  jz 0x14eb
+000014DE  call 0x1539
+000014E1  push bx
+000014E2  mov bx,0xbe4             ; " [Enable] "
+000014E5  call 0x1523
+000014E8  pop bx
+000014E9  jmp short 0x14f3
+000014EB  push bx
+000014EC  mov bx,0xbd2             ; "Not supported"
+000014EF  call 0x1523
+000014F2  pop bx
+000014F3  pop dx
+000014F4  add dx,byte +0x10
+000014F7  pop bx
+000014F8  pop ax
+000014F9  inc bx
+000014FA  cmp bx,byte +0x2
+000014FD  jnc 0x1509
+000014FF  shr ax,byte 0x8          ; next drive: drive 1 type
+00001502  or ax,ax
+00001504  jz 0x1510
+00001506  jmp 0x147e
+00001509  mov dx,0x1800
+0000150C  call 0x15a2
+0000150F  ret
+00001510  sub dl,0x4
+00001513  call 0x15a2
+00001516  mov bx,0xbc4             ; "Not Installed"
+00001519  call 0x1523
+0000151C  mov dx,0x1800
+0000151F  call 0x15a2
+00001522  ret
+;; ===== Print the ASCIIZ string at CS:BX (1523h), INT 10h AH=0Eh =====
+00001523  push ax
+00001524  mov al,[cs:bx]
+00001527  or al,al
+00001529  jz 0x1537
+0000152B  push bx
+0000152C  mov ah,0xe
+0000152E  mov bx,0xff
+00001531  int 0x10
+00001533  pop bx
+00001534  inc bx
+00001535  jmp short 0x1524
+00001537  pop ax
+00001538  ret
+;; ===== Print AX in decimal (1539h) =====
+00001539  push ax
+0000153A  push bx
+0000153B  push cx
+0000153C  push dx
+0000153D  xor cx,cx
+0000153F  cmp ax,byte +0x0
+00001542  jz 0x158c
+00001544  xor dx,dx
+00001546  mov bx,0x2710
+00001549  div bx
+0000154B  add cx,ax
+0000154D  jcxz 0x1554
+0000154F  add al,0x30
+00001551  call 0x1596
+00001554  mov ax,dx
+00001556  xor dx,dx
+00001558  mov bx,0x3e8
+0000155B  div bx
+0000155D  add cx,ax
+0000155F  jcxz 0x1566
+00001561  add al,0x30
+00001563  call 0x1596
+00001566  mov ax,dx
+00001568  xor dx,dx
+0000156A  mov bx,0x64
+0000156D  div bx
+0000156F  add cx,ax
+00001571  jcxz 0x1578
+00001573  add al,0x30
+00001575  call 0x1596
+00001578  mov ax,dx
+0000157A  xor dx,dx
+0000157C  mov bx,0xa
+0000157F  div bx
+00001581  add cx,ax
+00001583  jcxz 0x158a
+00001585  add al,0x30
+00001587  call 0x1596
+0000158A  mov ax,dx
+0000158C  add al,0x30
+0000158E  call 0x1596
+00001591  pop dx
+00001592  pop cx
+00001593  pop bx
+00001594  pop ax
+00001595  ret
+;; ===== Print the character in AL (1596h) =====
+00001596  push ax
+00001597  push bx
+00001598  mov ah,0xe
+0000159A  mov bx,0x7
+0000159D  int 0x10
+0000159F  pop bx
+000015A0  pop ax
+000015A1  ret
+;; ===== Set the cursor to DX (15A2h), INT 10h AH=02h =====
+000015A2  push bx
+000015A3  push cx
+000015A4  push ax
+000015A5  mov ah,0x2
+000015A7  mov bh,0x0
+000015A9  int 0x10
+000015AB  pop ax
+000015AC  pop cx
+000015AD  pop bx
+000015AE  ret
+;; ===== IDENTIFY DEVICE (15AFh): DL = 80h/81h, ES:DI buffer, BX = 0 16-bit, 1 32-bit =====
+000015AF  call 0x443               ; wait for BSY clear
+000015B2  jnc 0x15b5
+000015B4  ret
+000015B5  push dx
+000015B6  mov al,0xa0              ; A0h drive 0
+000015B8  cmp dl,0x80
+000015BB  jz 0x15bf
+000015BD  mov al,0xb0              ; B0h drive 1
+000015BF  mov dx,0x1f6             ; 1F6h drive/head
+000015C2  out dx,al
+000015C3  mov al,0xec              ; IDENTIFY DEVICE (ECh)
+000015C5  mov dx,0x1f7             ; 1F7h command
+000015C8  out dx,al
+000015C9  call 0x413               ; wait for DRQ (0413h)
+000015CC  jc 0x15e4
+000015CE  mov dx,0x1f0             ; 1F0h data port
+000015D1  cld
+000015D2  or bx,bx
+000015D4  jz 0x15de
+000015D6  mov cx,0x80              ; 32-bit: 128 dwords
+000015D9  rep insd                 ; rep insd
+000015DC  jmp short 0x15e4
+000015DE  mov cx,0x100             ; 16-bit: 256 words
+000015E1  rep insw                 ; rep insw
+000015E3  clc
+000015E4  pop dx
+000015E5  ret
+;; ===== Program entry (15E6h) =====
+;; Runs INIT and stays resident with INT 21h AH=31h, then INT 21h AH=4Ch on
+;; failure. Nothing in the device driver jumps here: reached only if the file is
+;; started as a program some other way (not known how). DS:0012h etc. as in INIT.
+000015E6  mov ax,cs
+000015E8  mov ds,ax
+000015EA  call 0x1089              ; INIT (1089h)
+000015ED  jc 0x1600
+000015EF  mov dx,0x49c             ; paragraphs to keep: 049Ch + 140h
+000015F2  add dx,0x140
+000015F6  shr dx,byte 0x4
+000015F9  mov al,0x0
+000015FB  mov ah,0x31
+000015FD  inc dx
+000015FE  int 0x21                 ; INT 21h AH=31h: terminate and stay resident
+00001600  mov ah,0x4c              ; INT 21h AH=4Ch: exit
+00001602  int 0x21

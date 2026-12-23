@@ -1,0 +1,11 @@
+# Byte ranges that are data, not code. ndisasm skips these.
+# Format: start end(exclusive) description   (hex, file offsets)
+0000 0AC7 device header, request ptr, private stack, unit map, drive data
+1320 13DB per-drive structure table (ptrs 1345/135D/1375/138D, 18h stride) and buffers
+2663 2698 data block (zeros)
+272A 2828 2nd-connector drive report messages
+2DB8 34F6 banner / status / error messages
+4877 491B switch parser error messages
+500A 5B43 IDE model table A + zero-filled buffer + word table at 5B26
+5C29 5E29 zero-filled buffer
+5EDC 650E model tables B/C, parameter bytes, optimizer messages (to EOF)

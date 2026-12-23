@@ -1,0 +1,717 @@
+00000000  skipping 0x12 bytes
+00000012  add [bx+si],al
+00000014  add [bx+si],al
+00000016  add [bx+si],al
+00000018  add [bx+si],al
+0000001A  add [bx+si],al
+0000001C  jnc 0x20
+0000001E  add byte [bp+si],0x8c
+00000021  add cl,[bx+di]
+00000023  add ax,0x516
+00000026  and al,[di]
+00000028  add [bx+si],al
+0000002A  add [bx+si],al
+0000002C  add [bx+si],al
+0000002E  add [bx+si],al
+00000030  mov [cs:0x12],es
+00000035  mov [cs:0x14],bx
+0000003A  retf
+0000003B  push ax
+0000003C  push bx
+0000003D  push es
+0000003E  mov es,[cs:0x12]
+00000043  mov bx,[cs:0x14]
+00000048  mov al,[es:bx+0x2]
+0000004C  cmp al,0x0
+0000004E  jnz near 0x87
+00000052  call 0x564
+00000055  jc near 0x6d
+00000059  mov ax,0x564
+0000005C  mov [es:bx+0xe],ax
+00000060  mov [es:bx+0x10],cs
+00000064  mov word [es:bx+0x3],0x100
+0000006A  jmp short 0x93
+0000006C  nop
+0000006D  mov word [es:bx+0x3],0x810c
+00000073  mov word [es:bx+0xe],0x0
+00000079  mov [es:bx+0x10],cs
+0000007D  mov word [cs:0x4],0x0
+00000084  jmp short 0x93
+00000086  nop
+00000087  mov word [es:bx+0x3],0x8103
+0000008D  mov word [es:bx+0x17],0x0
+00000093  mov ax,0x9e
+00000096  mov [cs:0x8],ax
+0000009A  pop es
+0000009B  pop bx
+0000009C  pop ax
+0000009D  retf
+0000009E  push bx
+0000009F  push es
+000000A0  mov es,[cs:0x12]
+000000A5  mov bx,[cs:0x14]
+000000AA  mov word [es:bx+0x3],0x8103
+000000B0  mov word [es:bx+0x17],0x0
+000000B6  pop es
+000000B7  pop bx
+000000B8  retf
+000000B9  push ax
+000000BA  push ds
+000000BB  mov ax,0x70
+000000BE  mov ds,ax
+000000C0  mov ax,[0xb4]
+000000C3  cmp [cs:0x2c],ax
+000000C8  jnz near 0xd4
+000000CC  mov ax,[0xb6]
+000000CF  cmp [cs:0x2e],ax
+000000D4  pop ds
+000000D5  pop ax
+000000D6  jnz near 0xf8
+000000DA  sti
+000000DB  cld
+000000DC  cmp dl,0x80
+000000DF  jc near 0xf8
+000000E3  cmp ah,0x0
+000000E6  jz near 0xfd
+000000EA  cmp ah,0x2
+000000ED  jz near 0x103
+000000F1  cmp ah,0x3
+000000F4  jz near 0x109
+000000F8  jmp far [cs:0x28]
+000000FD  call 0x10f
+00000100  jmp short 0x10c
+00000102  nop
+00000103  call 0x1a8
+00000106  jmp short 0x10c
+00000108  nop
+00000109  call 0x41e
+0000010C  retf 0x2
+0000010F  push bx
+00000110  push cx
+00000111  push dx
+00000112  push si
+00000113  push di
+00000114  push ds
+00000115  pushf
+00000116  call far [cs:0x28]
+0000011B  jc near 0x16e
+0000011F  mov dx,0x0
+00000122  mov ds,dx
+00000124  mov ah,0x1
+00000126  cmp byte [0x475],0x0
+0000012B  stc
+0000012C  jz near 0x16e
+00000130  cmp byte [0x475],0x2
+00000135  stc
+00000136  jg near 0x16e
+0000013A  mov dl,0x0
+0000013C  mov al,[cs:0x16]
+00000140  cmp al,0x1
+00000142  jna near 0x14d
+00000146  call 0x175
+00000149  jc near 0x16a
+0000014D  cmp byte [0x475],0x1
+00000152  jz near 0x16e
+00000156  mov dl,0x1
+00000158  mov al,[cs:0x17]
+0000015C  cmp al,0x1
+0000015E  clc
+0000015F  jna near 0x16e
+00000163  call 0x175
+00000166  jnc near 0x16e
+0000016A  call 0x373
+0000016D  stc
+0000016E  pop ds
+0000016F  pop di
+00000170  pop si
+00000171  pop dx
+00000172  pop cx
+00000173  pop bx
+00000174  ret
+00000175  call 0x535
+00000178  jnc near 0x17d
+0000017C  ret
+0000017D  push ax
+0000017E  push dx
+0000017F  mov ah,dl
+00000181  mov dx,0x1f2
+00000184  out dx,al
+00000185  mov al,0xa
+00000187  or al,ah
+00000189  shl al,byte 0x4
+0000018C  mov dx,0x1f6
+0000018F  out dx,al
+00000190  mov al,0xc6
+00000192  mov dx,0x1f7
+00000195  out dx,al
+00000196  call 0x535
+00000199  jc near 0x1a5
+0000019D  in al,dx
+0000019E  test al,0x1
+000001A0  jz near 0x1a5
+000001A4  stc
+000001A5  pop dx
+000001A6  pop ax
+000001A7  ret
+000001A8  push ds
+000001A9  pusha
+000001AA  push es
+000001AB  push ax
+000001AC  xor ax,ax
+000001AE  mov ds,ax
+000001B0  mov al,dl
+000001B2  sub al,0x80
+000001B4  mov dl,al
+000001B6  xor ah,ah
+000001B8  mov bp,ax
+000001BA  inc ax
+000001BB  cmp al,[0x475]
+000001BF  pop ax
+000001C0  jna near 0x1ce
+000001C4  pop es
+000001C5  popa
+000001C6  pop ds
+000001C7  pushf
+000001C8  call far [cs:0x28]
+000001CD  ret
+000001CE  call 0x311
+000001D1  cmp byte [cs:bp+0x16],0x1
+000001D7  jna near 0x23f
+000001DB  cmp al,0x1
+000001DD  jc 0x1c4
+000001DF  jz near 0x23f
+000001E3  call 0x2a0
+000001E6  call 0x2af
+000001E9  jc near 0x22d
+000001ED  mov ah,0xc4
+000001EF  call 0x326
+000001F2  jc near 0x22d
+000001F6  call 0x2cc
+000001F9  jc near 0x22d
+000001FD  mov bl,bh
+000001FF  mov cl,[cs:bp+0x16]
+00000204  sub bh,cl
+00000206  jnc near 0x20e
+0000020A  mov cl,bl
+0000020C  mov bh,0x0
+0000020E  mov ch,0x0
+00000210  mov al,[cs:bp+0x18]
+00000215  add al,al
+00000217  mov ah,0x0
+00000219  mov si,ax
+0000021B  call [cs:si+0x1c]
+00000220  call 0x373
+00000223  jc near 0x22d
+00000227  or bh,bh
+00000229  jnz 0x1f6
+0000022B  xor ah,ah
+0000022D  mov [0x474],ah
+00000231  pop es
+00000232  popa
+00000233  mov ah,0x0
+00000235  cmp ah,[0x474]
+00000239  mov ah,[0x474]
+0000023D  pop ds
+0000023E  ret
+0000023F  call 0x2a0
+00000242  call 0x2af
+00000245  jc 0x22d
+00000247  mov ah,0x20
+00000249  call 0x326
+0000024C  jc 0x22d
+0000024E  call 0x2cc
+00000251  jc 0x22d
+00000253  mov cx,0x1
+00000256  mov al,[cs:bp+0x18]
+0000025B  add al,al
+0000025D  mov ah,0x0
+0000025F  mov si,ax
+00000261  call [cs:si+0x1c]
+00000266  call 0x373
+00000269  jc 0x22d
+0000026B  dec bh
+0000026D  jnz 0x24e
+0000026F  xor ah,ah
+00000271  jmp short 0x22d
+00000273  mov dx,0x1f0
+00000276  shl cx,byte 0x7
+00000279  cld
+0000027A  cli
+0000027B  rep insd
+0000027E  sti
+0000027F  ret
+00000280  mov dx,0x1f0
+00000283  shl cx,byte 0x8
+00000286  cld
+00000287  cli
+00000288  rep insw
+0000028A  sti
+0000028B  ret
+0000028C  push ax
+0000028D  mov dx,0x1f0
+00000290  shl cx,byte 0x8
+00000293  cli
+00000294  in ax,dx
+00000295  mov [es:di],ax
+00000298  inc di
+00000299  inc di
+0000029A  dec cx
+0000029B  jnz 0x294
+0000029D  sti
+0000029E  pop ax
+0000029F  ret
+000002A0  push bx
+000002A1  mov di,es
+000002A3  shr bx,byte 0x4
+000002A6  add di,bx
+000002A8  mov es,di
+000002AA  pop di
+000002AB  and di,byte +0xf
+000002AE  ret
+000002AF  push ax
+000002B0  cmp al,0x80
+000002B2  jc near 0x2c1
+000002B6  ja near 0x2c4
+000002BA  cmp di,byte +0x0
+000002BD  ja near 0x2c4
+000002C1  clc
+000002C2  pop ax
+000002C3  ret
+000002C4  stc
+000002C5  mov byte [0x474],0x9
+000002CA  pop ax
+000002CB  ret
+000002CC  push bx
+000002CD  push cx
+000002CE  sti
+000002CF  xor cx,cx
+000002D1  clc
+000002D2  mov ax,0x9000
+000002D5  int 0x15
+000002D7  jc near 0x30a
+000002DB  test byte [0x48e],0x80
+000002E0  jnz near 0x2f8
+000002E4  mov bl,0x20
+000002E6  test byte [0x48e],0x80
+000002EB  loope 0x2e6
+000002ED  jnz near 0x2f8
+000002F1  dec bl
+000002F3  jnz 0x2e6
+000002F5  jmp short 0x30a
+000002F7  nop
+000002F8  mov byte [0x474],0x0
+000002FD  mov byte [0x48e],0x0
+00000302  cmp byte [0x474],0x0
+00000307  pop cx
+00000308  pop bx
+00000309  ret
+0000030A  mov byte [0x474],0x80
+0000030F  jmp short 0x302
+00000311  push ax
+00000312  cli
+00000313  in al,0xa1
+00000315  and al,0xbf
+00000317  jmp short 0x319
+00000319  out 0xa1,al
+0000031B  in al,0x21
+0000031D  and al,0xfb
+0000031F  jmp short 0x321
+00000321  out 0x21,al
+00000323  sti
+00000324  pop ax
+00000325  ret
+00000326  cli
+00000327  push ax
+00000328  push dx
+00000329  push cx
+0000032A  push ax
+0000032B  mov al,0x8
+0000032D  mov dx,0x3f6
+00000330  out dx,al
+00000331  call 0x535
+00000334  jc near 0x36d
+00000338  mov dx,0x1f1
+0000033B  mov al,0xff
+0000033D  out dx,al
+0000033E  pop ax
+0000033F  inc dx
+00000340  out dx,al
+00000341  mov bh,al
+00000343  mov al,cl
+00000345  and al,0x3f
+00000347  inc dx
+00000348  out dx,al
+00000349  mov al,ch
+0000034B  inc dx
+0000034C  out dx,al
+0000034D  pop ax
+0000034E  shr al,byte 0x6
+00000351  inc dx
+00000352  out dx,al
+00000353  pop ax
+00000354  shl al,byte 0x4
+00000357  and ah,0xf
+0000035A  add al,ah
+0000035C  or al,0xa0
+0000035E  inc dx
+0000035F  out dx,al
+00000360  pop ax
+00000361  mov al,ah
+00000363  inc dx
+00000364  out dx,al
+00000365  mov byte [0x48e],0x0
+0000036A  sti
+0000036B  clc
+0000036C  ret
+0000036D  sti
+0000036E  pop ax
+0000036F  pop cx
+00000370  pop dx
+00000371  pop ax
+00000372  ret
+00000373  mov dx,0x1f7
+00000376  in al,dx
+00000377  mov [0x48c],al
+0000037A  mov ah,0x20
+0000037C  test al,0x1
+0000037E  jz near 0x3dd
+00000382  mov dx,0x1f1
+00000385  in al,dx
+00000386  mov [0x48d],al
+00000389  mov ah,0xa
+0000038B  test al,0x80
+0000038D  jnz near 0x3e1
+00000391  mov ah,0x11
+00000393  test al,0x40
+00000395  jnz near 0x3e1
+00000399  mov ah,0x4
+0000039B  test al,0x10
+0000039D  jnz near 0x3e1
+000003A1  mov ah,0xbb
+000003A3  test al,0x4
+000003A5  jnz near 0x3e1
+000003A9  mov ah,0x5
+000003AB  test al,0x2
+000003AD  jnz near 0x3e1
+000003B1  mov ah,0x2
+000003B3  test al,0x1
+000003B5  jnz near 0x3e1
+000003B9  mov dx,0x1f7
+000003BC  in al,dx
+000003BD  mov [0x48c],al
+000003C0  mov ah,0xaa
+000003C2  test al,0x40
+000003C4  jz near 0x3e1
+000003C8  mov ah,0xcc
+000003CA  test al,0x20
+000003CC  jnz near 0x3e1
+000003D0  mov ah,0x40
+000003D2  test al,0x10
+000003D4  jz near 0x3e1
+000003D8  mov ah,0xbb
+000003DA  jmp short 0x3e1
+000003DC  nop
+000003DD  test al,0x4
+000003DF  jz 0x3e3
+000003E1  stc
+000003E2  ret
+000003E3  mov ah,0x0
+000003E5  clc
+000003E6  ret
+000003E7  push bx
+000003E8  push cx
+000003E9  push dx
+000003EA  mov bx,0x80
+000003ED  xor cx,cx
+000003EF  mov dx,0x1f7
+000003F2  in al,dx
+000003F3  mov [0x48c],al
+000003F6  test al,0x1
+000003F8  jnz near 0x411
+000003FC  test al,0x8
+000003FE  jnz near 0x419
+00000402  loop 0x3f2
+00000404  dec bx
+00000405  jnz 0x3f2
+00000407  mov byte [0x474],0x80
+0000040C  stc
+0000040D  pop dx
+0000040E  pop cx
+0000040F  pop bx
+00000410  ret
+00000411  call 0x373
+00000414  stc
+00000415  pop dx
+00000416  pop cx
+00000417  pop bx
+00000418  ret
+00000419  clc
+0000041A  pop dx
+0000041B  pop cx
+0000041C  pop bx
+0000041D  ret
+0000041E  push ds
+0000041F  pusha
+00000420  push es
+00000421  push ax
+00000422  xor ax,ax
+00000424  mov ds,ax
+00000426  mov al,dl
+00000428  sub al,0x80
+0000042A  mov dl,al
+0000042C  xor ah,ah
+0000042E  mov bp,ax
+00000430  inc ax
+00000431  cmp al,[0x475]
+00000435  pop ax
+00000436  jna near 0x444
+0000043A  pop es
+0000043B  popa
+0000043C  pop ds
+0000043D  pushf
+0000043E  call far [cs:0x28]
+00000443  ret
+00000444  call 0x311
+00000447  cmp byte [cs:bp+0x16],0x1
+0000044D  jna near 0x4c6
+00000451  cmp al,0x1
+00000453  jc 0x43a
+00000455  jz near 0x4c6
+00000459  call 0x2a0
+0000045C  call 0x2af
+0000045F  jc near 0x4b4
+00000463  mov ah,0xc5
+00000465  call 0x326
+00000468  jc near 0x4b4
+0000046C  call 0x3e7
+0000046F  jc near 0x4b4
+00000473  mov bl,bh
+00000475  mov cl,[cs:bp+0x16]
+0000047A  sub bh,cl
+0000047C  jnc near 0x484
+00000480  mov cl,bl
+00000482  mov bh,0x0
+00000484  push ds
+00000485  mov si,es
+00000487  mov ds,si
+00000489  mov si,di
+0000048B  mov ch,0x0
+0000048D  mov al,[cs:bp+0x1a]
+00000492  add al,al
+00000494  mov ah,0x0
+00000496  mov di,ax
+00000498  call [cs:di+0x22]
+0000049D  pop ds
+0000049E  mov di,si
+000004A0  call 0x2cc
+000004A3  jc near 0x4b4
+000004A7  call 0x373
+000004AA  jc near 0x4b4
+000004AE  or bh,bh
+000004B0  jnz 0x46c
+000004B2  xor ah,ah
+000004B4  mov [0x474],ah
+000004B8  pop es
+000004B9  popa
+000004BA  mov ah,0x0
+000004BC  cmp ah,[0x474]
+000004C0  mov ah,[0x474]
+000004C4  pop ds
+000004C5  ret
+000004C6  call 0x2a0
+000004C9  call 0x2af
+000004CC  jc 0x4b4
+000004CE  mov ah,0x30
+000004D0  call 0x326
+000004D3  jc 0x4b4
+000004D5  call 0x3e7
+000004D8  jc 0x4b4
+000004DA  push ds
+000004DB  mov si,es
+000004DD  mov ds,si
+000004DF  mov si,di
+000004E1  mov cx,0x1
+000004E4  mov al,[cs:bp+0x1a]
+000004E9  add al,al
+000004EB  mov ah,0x0
+000004ED  mov di,ax
+000004EF  call [cs:di+0x22]
+000004F4  pop ds
+000004F5  mov di,si
+000004F7  call 0x2cc
+000004FA  jc 0x4b4
+000004FC  call 0x373
+000004FF  jc 0x4b4
+00000501  dec bh
+00000503  jnz 0x4d5
+00000505  xor ah,ah
+00000507  jmp short 0x4b4
+00000509  mov dx,0x1f0
+0000050C  shl cx,byte 0x7
+0000050F  cld
+00000510  cli
+00000511  rep outsd
+00000514  sti
+00000515  ret
+00000516  mov dx,0x1f0
+00000519  shl cx,byte 0x8
+0000051C  cld
+0000051D  cli
+0000051E  rep outsw
+00000520  sti
+00000521  ret
+00000522  push ax
+00000523  mov dx,0x1f0
+00000526  shl cx,byte 0x8
+00000529  cli
+0000052A  mov ax,[si]
+0000052C  out dx,ax
+0000052D  inc si
+0000052E  inc si
+0000052F  dec cx
+00000530  jnz 0x52a
+00000532  sti
+00000533  pop ax
+00000534  ret
+00000535  pusha
+00000536  sti
+00000537  mov bl,0x80
+00000539  sub cx,cx
+0000053B  mov dx,0x1f7
+0000053E  in al,dx
+0000053F  test al,0x80
+00000541  loopne 0x53e
+00000543  jz near 0x553
+00000547  dec bl
+00000549  jnz 0x53e
+0000054B  mov byte [0x474],0x80
+00000550  jmp short 0x558
+00000552  nop
+00000553  mov byte [0x474],0x0
+00000558  popa
+00000559  mov ah,0x0
+0000055B  cmp ah,[0x474]
+0000055F  mov ah,[0x474]
+00000563  ret
+00000564  push ax
+00000565  push bx
+00000566  push dx
+00000567  push ds
+00000568  push es
+00000569  mov ax,0x0
+0000056C  mov ds,ax
+0000056E  mov al,[0x475]
+00000571  cmp al,0x0
+00000573  jz near 0x5da
+00000577  mov dl,0x0
+00000579  mov bx,0x0
+0000057C  call 0x6d4
+0000057F  jc near 0x5da
+00000583  cmp al,0x1
+00000585  jna near 0x590
+00000589  call 0x175
+0000058C  jc near 0x5da
+00000590  inc dl
+00000592  inc bx
+00000593  cmp bl,[0x475]
+00000597  jc 0x57c
+00000599  mov ax,0x3513
+0000059C  int 0x21
+0000059E  mov [cs:0x28],bx
+000005A3  mov [cs:0x2a],es
+000005A8  mov dx,0xb9
+000005AB  mov ax,cs
+000005AD  mov ds,ax
+000005AF  mov ax,0x2513
+000005B2  int 0x21
+000005B4  mov ax,0x70
+000005B7  mov ds,ax
+000005B9  mov ax,[0xb4]
+000005BC  mov [cs:0x2c],ax
+000005C0  mov ax,[0xb6]
+000005C3  mov [cs:0x2e],ax
+000005C7  mov ax,cs
+000005C9  mov ds,ax
+000005CB  mov dx,0x5e9
+000005CE  mov ax,0x900
+000005D1  int 0x21
+000005D3  clc
+000005D4  pop es
+000005D5  pop ds
+000005D6  pop dx
+000005D7  pop bx
+000005D8  pop ax
+000005D9  ret
+000005DA  mov ax,cs
+000005DC  mov ds,ax
+000005DE  mov dx,0x658
+000005E1  mov ax,0x900
+000005E4  int 0x21
+000005E6  stc
+000005E7  jmp short 0x5d4
+000005E9  skipping 0xEB bytes
+000006D4  call 0x535
+000006D7  jnc near 0x6dc
+000006DB  ret
+000006DC  push bx
+000006DD  push cx
+000006DE  push dx
+000006DF  mov ah,dl
+000006E1  mov al,0xa
+000006E3  or al,ah
+000006E5  shl al,byte 0x4
+000006E8  mov dx,0x1f6
+000006EB  out dx,al
+000006EC  mov dx,0x1f7
+000006EF  mov al,0xec
+000006F1  out dx,al
+000006F2  xor cx,cx
+000006F4  in al,dx
+000006F5  test al,0x8
+000006F7  jnz near 0x702
+000006FB  loop 0x6f4
+000006FD  stc
+000006FE  pop dx
+000006FF  pop cx
+00000700  pop bx
+00000701  ret
+00000702  mov di,0x781
+00000705  mov cx,0x100
+00000708  mov dx,0x1f0
+0000070B  cli
+0000070C  in ax,dx
+0000070D  mov [cs:di],ax
+00000710  inc di
+00000711  inc di
+00000712  loop 0x70c
+00000714  sti
+00000715  mov eax,0x0
+0000071B  mov ax,[cs:0x787]
+0000071F  mov cx,[cs:0x78d]
+00000724  mul cx
+00000726  mov ecx,0x0
+0000072C  mov cx,[cs:0x783]
+00000731  mul ecx
+00000734  cmp eax,0x445c0
+0000073A  mov byte [cs:bx+0x18],0x1
+00000740  mov byte [cs:bx+0x1a],0x1
+00000746  jc near 0x750
+0000074A  mov byte [cs:bx+0x18],0x0
+00000750  cmp eax,0x445c0
+00000756  mov al,0x0
+00000758  jc near 0x777
+0000075C  mov ax,[cs:0x7df]
+00000760  xor ah,ah
+00000762  cmp ax,[cs:0x7ab]
+00000767  jna near 0x76f
+0000076B  mov ax,[cs:0x7ab]
+0000076F  cmp al,0x40
+00000771  jna near 0x777
+00000775  mov al,0x40
+00000777  mov [cs:bx+0x16],al
+0000077C  clc
+0000077D  pop dx
+0000077E  pop cx
+0000077F  pop bx
+00000780  ret
+00000781  skipping 0x200 bytes

@@ -1,0 +1,6 @@
+# Data ranges in CMD640X.VL (file offsets, hex). Format: start end(excl) description
+0000 0500 two device headers, command table (24h), variables, buffers, private stack (top 4C6h)
+2170 2190 switch case values + jump table
+2A84 38B4 resident data: messages, timing tables, drive vendor timing table (Maxtor/QUANTUM/SAMSUNG/Conner)
+55B7 55EB switch-letter jump table (A..Z) for command-line parser
+5780 5ADD INIT data: messages, switch names, PCI messages

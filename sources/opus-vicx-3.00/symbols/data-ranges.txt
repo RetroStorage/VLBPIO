@@ -1,0 +1,4 @@
+0003 0016 OPUSVIC signature and setup header
+1562 16FA messages
+16FA 177E port tables (16FAh: VIC index ports; 16FEh: IDE bases) and the timing table (170Eh)
+1906 198D frequency-changed warning
