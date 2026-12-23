@@ -4,7 +4,7 @@
 
 ## What it is
 
-- **Device / hardware:** Promise PDC20230-B, PDC20230-C and PDC20630 VL-bus IDE controllers. PROMISE.SYS 3.3 works with all three. It is nearly identical to the Promise VG4 driver (VG4.SYS) made for OEM cards, which is why its strings say "VG4 DOS Device Driver V3.3" and its README uses `VG4.SYS` (Douglar)
+- **Device / hardware:** Promise PDC20230B, PDC20230C and PDC20630 VL-bus IDE controllers. PROMISE.SYS 3.3 works with all three. It is nearly identical to the Promise VG4 driver (VG4.SYS) made for OEM cards, which is why its strings say "VG4 DOS Device Driver V3.3" and its README uses `VG4.SYS` (Douglar)
 - **Vendor:** Promise Technology, Inc.
 - **Version:** V3.3, 1995
 - **File:** `PROMISE.SYS`, DOS device driver

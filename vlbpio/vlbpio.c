@@ -147,6 +147,16 @@ static unsigned cyc_of(const char *name, unsigned a, unsigned r, unsigned su, in
         *why = "On this chip active 1 takes as long as active 2";
         return 2 + r;
     }
+    if (!strcmp(name, "qdi") && !qdi_6580 && !(qdi_cfg & 4)) {
+        /* strapped for over 33 MHz: all 128 settings timed (at 33 MHz) */
+        unsigned e = r - (a == 1 ? 2 : a == 2 ? 1 : 0);
+        if (e < 5) e = 5;
+        if (e > r)
+            *why = "Strapped for over 33 MHz, the QD6500 takes a recovery under 5 clocks as 5";
+        else if (e < r)
+            *why = "Strapped for over 33 MHz, the QD6500 cuts the recovery short at active 1 and 2";
+        return a + e;
+    }
     if (!strcmp(name, "qdi") && !qdi_6580 && r < 4) {
         /* 1-4 clocks of recovery time the same, reads and writes */
         *why = "On the QD6500 a recovery under 4 clocks takes as long as 4";
@@ -613,23 +623,29 @@ static int lv_promise(int pio, char *what)
      * (Soucek). PROMISE.SYS never sets it (its only 1F2h writes are the
      * unlock's |= 80h, |= 01h in config mode and & 7Fh afterwards). The
      * XTIDE Universal BIOS sets it with speed 7: on an Octek VL-COMBO with
-     * a PDC20230-C only this bit made the chip faster. So it is set at
-     * level 3 and up on the PDC20230-C, at level 5 only on the PDC20630,
-     * and cleared otherwise. Not at level 2: its cycle is about 6 clocks,
-     * 180 ns at 33 MHz, and PIO 2 needs 240, which speed 7 alone gives.
+     * a PDC20230C only this bit made the chip faster. So it is set at
+     * level 3 and up on the PDC20230C, at level 5 only on the PDC20630,
+     * and cleared otherwise. Not at level 2: its cycle is 6 clocks, 180 ns
+     * at 33 MHz, and PIO 2 needs 240, which speed 7 alone gives. It is 6
+     * clocks with the bus clock bit clear too: 150 ns at 40 MHz and 120 at
+     * 50, too short for PIO 3 (180), so on a bus over 34 MHz it is set from
+     * level 4 up and level 3 is speed 7 alone. The PDC20630's IORDY mode is
+     * the same 6 clocks, and has the same rule.
      * With /IORDY:ON, levels 3-5 on the PDC20630 use its IORDY mode (1F4h
      * bits 4, 5) for a drive that has IORDY and PIO 3, in place of fast mode:
      * HardTime found it the chip's fastest, whatever the 1F3h speed, fast and
      * maximum bits say (a dword in 12 clocks against 14 with fast). But with
      * it on, writes to C: hung on Douglar's board (HardTime writes only the
      * drive's buffer), so it is off unless asked for. It overrides the speed,
-     * so every other setting clears it. On the PDC20230-C it does nothing. */
+     * so every other setting clears it. On the PDC20230C it does nothing. */
     static const unsigned char pc[2][8] = {
         { 31, 28, 26, 25, 20, 19, 15, 12 },     /* bit 6 clear */
         { 21, 20, 17, 16, 13, 12, 9, 8 } };     /* bit 6 set */
     unsigned char s2 = IN(0x1F2), s3 = IN(0x1F3), s4 = IN(0x1F4), rt, s = 7, fb = 0, io = 0;
     int slow_bus = tps >= 29400UL;                  /* 34 MHz or slower */
-    int mx = pio == 5 || (!pr_630 && pio >= 3), fast = pio >= 3;
+    int six = pio >= (slow_bus ? 3 : 4);            /* a cycle of 6 clocks is long enough */
+    int mx = pio == 5 || (!pr_630 && six), fast = pio >= 3, f;
+    unsigned cyc;
     if (pio == 0) s = 0;
     else if (pio <= 2) {
         unsigned need = clk(pio_t0[pio]);
@@ -640,22 +656,24 @@ static int lv_promise(int pio, char *what)
         mx = (g_code & 8) != 0;
         fast = (g_code & 16) != 0;
         if (g_code & 64) io = pr_iordy_bits();
-    } else if (fast && pr_630 && opt_iordy == 1) io = pr_iordy_bits();
-    if (!mx && !fast) g_lvcyc = pc[slow_bus][s];   /* fast and maximum: cycle not known */
+    } else if (six && pr_630 && opt_iordy == 1) io = pr_iordy_bits();
+    /* HardTime at 25 and 33 MHz, with bit 6 set and (at 33) clear: a dword
+     * takes two cycles of the table's clocks. By that, fast mode on the
+     * PDC20630 is 7 with bit 6 set and 9 with it clear (max changes nothing
+     * there). With max on the PDC20230C (fast mode changes nothing there)
+     * a dword takes 12 clocks either way, reads and writes alike: two
+     * cycles of 6. IORDY mode on the PDC20630 gives the same times. */
+    f = fast && pr_fast_bits() != 0;
+    cyc = pc[slow_bus][s];
+    if (io || (!pr_630 && mx && s == 7)) cyc = 6;
+    else if (pr_630 && f && s == 7) cyc = slow_bus ? 7 : 9;
+    /* level 5 without IORDY mode isn't the PDC20630's fastest: no "Reaches" */
+    g_lvcyc = pr_630 && pio == 5 && !io ? 0 : cyc;
     if (g_dry) {
-        /* HardTime at 25 and 33 MHz (bit 6 set): a dword takes two cycles of
-         * the table's clocks. By that, fast mode is 7 on the PDC20630 (max
-         * changes nothing there). With max on the PDC20230-C (fast mode
-         * changes nothing there) a dword takes 12 clocks, reads and writes
-         * alike: two cycles of 6 (a 16-bit write takes 6 too; a 16-bit read
-         * takes 7, the fastest the CPU reads any chip). With bit 6 clear
-         * neither has been timed: taken to save the same 2 and 1 clocks. Where max and fast are both set the table says "max"
-         * alone, to keep the line short. IORDY mode on the PDC20630 gives the
-         * same times as max on the PDC20230-C. */
-        int f = fast && pr_fast_bits() != 0;
-        pv_cyc = pc[slow_bus][s];
-        if (s == 7 && (pr_630 ? f : mx)) { pv_cyc -= pr_630 && !io ? 1 : 2; pv_est = !slow_bus; }
-        sprintf(pv_x, "speed %u%s", s, io ? ", IORDY" : mx ? ", max" : f ? ", fast" : "");
+        /* where max and fast are both set the table says "max" alone, to
+         * keep the line short */
+        pv_cyc = cyc;
+        sprintf(pv_x, "speed %u%s", s, io ? ", IORDY" : mx ? ", max" : f && pr_630 ? ", fast" : "");
         return 1;
     }
     if (!promise_unlock()) {
@@ -1553,6 +1571,9 @@ static int apply(const struct ctl *c, int pio)
     if (!c->level(pio, why)) { out_info("The chip didn't take the setting: nothing changed."); return 0; }
     out_kv("Set", "%s (from %s).\n", why, c->src);
     sprintf(lim, "No faster setting of this chip keeps PIO %d's timing at this bus clock.", pio);
+    if (!strcmp(c->name, "promise") && pr_630 && pio >= (tps >= 29400UL ? 3 : 4) && opt_iordy != 1)
+        strcpy(lim, "The chip's IORDY mode (/IORDY:ON) is faster, but writes to the disk hung the PC "
+               "with it on a tested board.");
     reach(pio, g_lvcyc, lim);
     return 1;
 }

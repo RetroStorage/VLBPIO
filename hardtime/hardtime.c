@@ -525,6 +525,8 @@ static int run_label(char *out, int max)
                 out[max - 1] = 0;
                 l = (int)strlen(out);
                 while (l && (out[l - 1] == '\n' || out[l - 1] == '\r')) out[--l] = 0;
+                /* the card list's name for it before 2026-12-23 */
+                if (!strncmp(out, "Promise PDC20230-B", 18)) memmove(out + 16, out + 17, strlen(out + 17) + 1);
                 got = 1;
             }
     fclose(f);
@@ -590,14 +592,14 @@ static int ok32r[2], ok32w[2];
 static const char *no32why[2];          /* 32-bit left out by rule, not by the check */
 
 /* Cards never timed 32-bit (Douglar, 2026-12-09): the ADD2 and the PiC
- * 1288A-125 don't do it; the Promise PDC20230-B needs a special unlock
+ * 1288A-125 don't do it; the Promise PDC20230B needs a special unlock
  * (the "VLB sync") and gains nothing; the CMD 640's data port takes 32-bit
  * only with read ahead on. pf: 1 on, 0 off, -1 none. */
 static const char *no32_rule(int pf)
 {
     if (cname && !strcmp(cname, "add2")) return "the ADD2 has no 32-bit transfers";
     if (!strncmp(g_ctlname, "PiC 1288A-125", 13)) return "the PiC 1288A-125 has no 32-bit transfers";
-    if (!strncmp(g_ctlname, "Promise PDC20230-B", 18)) return "the PDC20230-B needs an unlock for 32-bit and gains nothing";
+    if (!strncmp(g_ctlname, "Promise PDC20230B", 17)) return "the PDC20230B needs an unlock for 32-bit and gains nothing";
     if (cname && !strcmp(cname, "cmd") && pf != 1) return "the CMD 640 does 32-bit only with read ahead on";
     return 0;
 }

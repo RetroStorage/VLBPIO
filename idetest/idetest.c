@@ -2226,7 +2226,7 @@ static void controller(int dev, const char *only, int nostop, int ask)
     if (dev > 1) vpl = -1;                     /* VLBPIO= is the primary channel's */
     /* VLBPIO's level, from its environment variable, goes into the CSV's
      * card column: "SiS VL-IDE, VLBPIO level 5"; without one, the level the
-     * VLB Edition BIOS set at POST: "Promise PDC20230-C, BIOS level 0" */
+     * VLB Edition BIOS set at POST: "Promise PDC20230C, BIOS level 0" */
     if (vpl >= 0) {
         /* the PF+/PF-/PW+/PW- flags that follow the third word of VLBPIO= */
         const char *e = getenv("VLBPIO");

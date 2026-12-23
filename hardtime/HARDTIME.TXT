@@ -95,7 +95,7 @@ WHAT IT DOES
    works gets 16-bit rows only.
 
    Some cards are never timed 32-bit, without the check: the ADD2 and the
-   PiC 1288A-125 (no 32-bit transfers), the Promise PDC20230-B (32-bit
+   PiC 1288A-125 (no 32-bit transfers), the Promise PDC20230B (32-bit
    needs a special unlock and gains nothing), and the CMD 640 with
    prefetch off (its data port takes 32-bit only with read ahead on). The
    run screen says which.
@@ -148,7 +148,7 @@ THE SETTINGS
       Every active x recovery pair in VLBPIO's range for the chip (up to
       16 x 16 = 256), ordered by total cycle, then by active clocks.
 
-  Promise PDC20230-C / PDC20630
+  Promise PDC20230C / PDC20630
       Speed 0-7, then speed 7 + max (1F2h bit 6), + fast (1F4h bits 6
       and 7), + both. Then the same four with 1F3h bit 7 clear (b7=0),
       as Promise's driver sets it. Last, if the master has PIO 3 and

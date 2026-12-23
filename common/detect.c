@@ -293,19 +293,19 @@ static int probe_sis(char *detail)
     return 0;
 }
 
-/* Promise PDC20230-C and PDC20630 (I). From the vendor's DOS driver and
- * Petr Soucek's PDC20230-C/20630 pages (ryston.cz/petr/vlb, 2000):
+/* Promise PDC20230C and PDC20630 (I). From the vendor's DOS driver and
+ * Petr Soucek's PDC20230C/20630 pages (ryston.cz/petr/vlb, 2000):
  *  1. Config-mode unlock, exactly as the driver does it: in 1F5h, set 1F2h
  *     bit 7, then (cli) 1F2h, 3F6h x2, 1F2h x3 reads, with no other I/O
  *     cycle in between (the driver only uses jmp $+2 as a delay). Bit 7 of
- *     the last 1F2h read is clear on a PDC20230-C or PDC20630, which are
+ *     the last 1F2h read is clear on a PDC20230C or PDC20630, which are
  *     now in config mode; the first read must still show bit 7 set, or the
  *     write didn't take. Reading 1F5h leaves config mode.
  *  2. PDC20630 only, as the driver does it: in config mode set 1F4h
  *     bit 3 and leave config mode; that enables an index/data pair at
  *     1F8h/1F9h, and a read of 1F8h returns the index in bits 0-2. Then
  *     unlock again, clear bit 3, leave, and put back 1F4h and 1F2h bit 7.
- * The PDC20230-B (jumpers only, no config mode) isn't tested: the check
+ * The PDC20230B (jumpers only, no config mode) isn't tested: the check
  * Linux and the vendor's driver describe (55h to 1F2h, third of three reads
  * 00h) didn't work on Douglar's card.
  * The task file is restored. /V prints every raw value. */
@@ -327,10 +327,10 @@ static int promise_unlock(void)
     STI();
     pr_trace[5] = r2;
     /* The first read must still show the bit 7 just written (83h on
-     * Douglar's PDC20230-C, then 83h, 3Eh, 3Eh). A task file that didn't
+     * Douglar's PDC20230C, then 83h, 3Eh, 3Eh). A task file that didn't
      * take the write reads bit 7 clear throughout: VLBPIO run straight
      * after IDETEST on a PiC 1288A-125 card (PIC-CF1) took that for a
-     * PDC20230-C. */
+     * PDC20230C. */
     return (pr_trace[1] & 0x80) && !(pr_trace[4] & 0x80);
 }
 
@@ -378,7 +378,7 @@ static int probe_promise(char *detail)
         pr_ok = 1; pr_c2 = pr_trace[4]; pr_c3 = c3; pr_c4 = c4; pr_630 = is630;
         sprintf(detail, "unlocked, 1F3h=%02Xh (master %u, slave %u), %s",
                 c3, c3 & 7, (c3 >> 3) & 7,
-                is630 ? "1F8h index echo: PDC20630" : "no 1F8h pair: PDC20230-C");
+                is630 ? "1F8h index echo: PDC20630" : "no 1F8h pair: PDC20230C");
         return 1;
     }
     return 0;
@@ -1147,13 +1147,13 @@ static void show_timing(const char *name)
             "data sheet's Table 7, or Table 8 if 85h selects enhanced timing.\n",
             wb_md[(v[0] >> 4) & 3], (v[0] & 0x40) ? "on" : "off");
     } else if (!strcmp(name, "promise") && pr_ok) {
-        out_info("Promise %s speed level (1F3h=%02Xh): master %u, slave %u\n", pr_630 ? "PDC20630" : "PDC20230-C",
+        out_info("Promise %s speed level (1F3h=%02Xh): master %u, slave %u\n", pr_630 ? "PDC20630" : "PDC20230C",
             pr_c3, pr_c3 & 7, (pr_c3 >> 3) & 7);
         out_info("0 is the slowest, 7 the fastest.\n");
         /* Bus clocks per level, from MR BIOS 3.21's tables (SiS 471 build,
          * 6D41h with the bus clock bit set, 6D39h with it clear), which it
          * picks the level from. The bit-set row is Soucek's 630-240 ns at
-         * 33 MHz. Douglar's PDC20230-C run (230C-CF4), bit set: the 16-bit
+         * 33 MHz. Douglar's PDC20230C run (230C-CF4), bit set: the 16-bit
          * data-port time was 651 ns at level 0 and 412 ns at level 4, 21
          * and 13 clocks plus about 21 ns. With the bit clear, level 0 took
          * 982 ns (about 32 clocks; the table has 31). */
@@ -1162,23 +1162,22 @@ static void show_timing(const char *name)
                 { 31, 28, 26, 25, 20, 19, 15, 12 },     /* bit 6 clear */
                 { 21, 20, 17, 16, 13, 12, 9, 8 } };     /* bit 6 set */
             const unsigned char *p = pc[(pr_c3 & 0x40) ? 1 : 0];
-            /* HardTime on both chips, 25 and 33.3 MHz: the PDC20630's IORDY
-             * mode takes 6 clocks at any speed, and speed 7 takes 7 with fast
-             * mode there, 6 with maximum speed on the PDC20230-C. Not timed
-             * with the bus clock bit clear: the same clocks off. */
+            /* HardTime on both chips: the PDC20630's IORDY mode takes 6
+             * clocks at any speed, and so does speed 7 with maximum speed on
+             * the PDC20230C, whichever way the bus clock bit is. Speed 7
+             * with fast mode on the PDC20630 takes 7 with the bit set and 9
+             * with it clear. */
             for (i = 0; i < 2; i++) {
                 unsigned s = (pr_c3 >> (3 * i)) & 7, c = p[s];
-                if (pr_630 && (pr_c4 & (0x10 << i))) c = p[7] - 2;
-                else if (s == 7 && pr_630 && (pr_c4 & (0x40 << i))) c = p[7] - 1;
-                else if (s == 7 && !pr_630 && (pr_c2 & 0x40)) c = p[7] - 2;
+                if (pr_630 && (pr_c4 & (0x10 << i))) c = 6;
+                else if (s == 7 && pr_630 && (pr_c4 & (0x40 << i))) c = (pr_c3 & 0x40) ? 7 : 9;
+                else if (s == 7 && !pr_630 && (pr_c2 & 0x40)) c = 6;
                 cyc_line(i ? "Slave" : "Master", c);
             }
             out_info("Cycle per level: MR BIOS 3.21's clocks for each level, with the bus clock "
-                "bit %s; levels 0 and 4 measured the same in Douglar's PDC20230-C run%s.\n",
-                (pr_c3 & 0x40) ? "set" : "clear",
-                (pr_c3 & 0x40) ? "" : " with the bit set, and level 0 about 32 clocks with it clear");
+                "bit %s; every level measured the same.\n", (pr_c3 & 0x40) ? "set" : "clear");
         }
-        /* Douglar's runs of 2026-11-15 on a PDC20230-C with the drive as master:
+        /* Douglar's runs of 2026-11-15 on a PDC20230C with the drive as master:
          * 47h and 7Fh gave the same, fastest, data-port time and C1h a slow one,
          * so bits 0-2 are the master. Bit 6 set cut 380 ns to 291 ns at level 7. */
         out_info("Bus clock bit (bit 6): %s\n", (pr_c3 & 0x40)
@@ -1573,7 +1572,7 @@ static const char *exact_chip(const struct probe *p)
     if (!strcmp(p->name, "holtek")) return ht_b ? "Holtek HT-6560B" : "Holtek HT-6560A";
     if (!strcmp(p->name, "qdi")) return qdi_6580 ? "QDI Vision QD6580" : "QDI Vision QD6500";
     if (!strcmp(p->name, "winbond")) return wb_a ? "Winbond W83759A" : "Winbond W83759A (W83759 mode)";
-    if (!strcmp(p->name, "promise")) return pr_630 ? "Promise PDC20630" : "Promise PDC20230-C";
+    if (!strcmp(p->name, "promise")) return pr_630 ? "Promise PDC20630" : "Promise PDC20230C";
     return p->chip;
 }
 

@@ -25,7 +25,7 @@ static const char *const nodetect[] = {          /* alphabetical, Other last */
     "Chaintech CT9000", "Discrete logic (no chip)", "DTC 805",
     "GoldStar GM82C711", "GoldStar GM82C712", "ISA IDE card",
     "Mach Speed GTK6189", "PiC 1288A-125",
-    "Promise PDC20230-B", "QDI Vision 5500", "Tans TS8310", "Tans TS8310A",
+    "Promise PDC20230B", "QDI Vision 5500", "Tans TS8310", "Tans TS8310A",
     "UMC UM82C871F", "UMC UM85C418F", "Winbond W83759F", "XT IDE card",
     "Other", 0 };
 
@@ -37,7 +37,7 @@ struct jopt { char key; const char *rec, *info; };
 struct jq { const char *card, *name, *title, *foot; const struct jopt *opt; };
 
 /* The Chaintech CT9000 speed jumpers JP3 and JP4, drawn in code page 437
- * like the Promise PDC20230-B below, lying flat with pin 1 on the left: a
+ * like the Promise PDC20230B below, lying flat with pin 1 on the left: a
  * block for a pin under a jumper cap and a dot for a bare pin. Mode 3 is the fastest,
  * 240 ns; Mode 0 the slowest, 600 ns. The time is logged with the mode. */
 #define CT_J "\xDB"
@@ -169,7 +169,7 @@ static const char t_wbc[] =
     "  Pin 2   " CT_ROW(CT_J, CT_J, CT_J, CT_J, CT_J, CT_J, CT_J, CT_J) "\n"
     "  Pin 3   " CT_ROW(CT_P, CT_P, CT_J, CT_P, CT_P, CT_J, CT_J, CT_J) "\n"
     "           600ns      500ns      400ns      240ns";
-/* The Promise PDC20230-B speed jumpers, drawn in code page 437: two
+/* The Promise PDC20230B speed jumpers, drawn in code page 437: two
  * 3-pin headers side by side, a block for a pin under a jumper cap and a
  * dot for a bare pin. Options with the info "=" are in the picture and
  * aren't listed again. */
@@ -270,7 +270,7 @@ static const struct jq jumpq[] = {
     { "GoldStar GM82C712", "setting", t_gs, 0, o_gs },
     { "PiC 1288A-125", "IORDY", t_picb, 0, o_picb },
     { "PiC 1288A-125", "speed", t_pics, "  Choose 1 or 3 if JP12 is not on your card", o_pics },
-    { "Promise PDC20230-B", "setting", t_pdc, 0, o_pdc },
+    { "Promise PDC20230B", "setting", t_pdc, 0, o_pdc },
     { "UMC UM82C871F", "JPC", t_jpc, 0, o_jpc },
     { "UMC UM82C871F", "JPR", t_jpr, 0, o_jpr },
     { "UMC UM85C418F", "JP1", t_418, 0, o_418 },

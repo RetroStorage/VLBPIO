@@ -61,7 +61,7 @@ So the PIO levels are spaced by cycle time:
 
 The PIO level of each drive (`/D0:n`, `/D1:n` or the IDENTIFY table above) goes to the config-mode registers, with no branch on the chip type:
 
-1. **Levels 0–7:** the 3-bit field of `1F3h`, bits 0–2 for drive 0 and 3–5 for drive 1 (`2E72h`, `3355h`). The 1F3h write (`34E0h`) sets bit 7 unless both fields are 7, or drive 1's is 0 and drive 0's 7; a field at 7 with bit 7 set is written as 6. On Douglar's PDC20230-C bit 7 made no difference.
+1. **Levels 0–7:** the 3-bit field of `1F3h`, bits 0–2 for drive 0 and 3–5 for drive 1 (`2E72h`, `3355h`). The 1F3h write (`34E0h`) sets bit 7 unless both fields are 7, or drive 1's is 0 and drive 0's 7; a field at 7 with bit 7 set is written as 6. On Douglar's PDC20230C bit 7 made no difference.
 2. **Level 8:** field 7, and the level is kept at `[1FC8h]` (drive 0) / `[1FC9h]` (drive 1). After the `1F3h` write and `1F2h` \|= `01h`, still in config mode, the driver sets `1F4h` bit 6 for drive 0 and bit 7 for drive 1 (`353Ch`–`3554h`), then leaves with `in 1F5h`.
 3. **The drive:** for level 8 the driver sends SET FEATURES `03h` with `0Bh` (PIO 3, IORDY), or `0Ch` (PIO 4) when the bus-speed class is above 2 (`37CBh`).
 
@@ -120,14 +120,14 @@ There is no chip ID read and no branch on the chip type:
 
 These pages are at `http://www.ryston.cz/petr/vlb/` (`pdc20230b.html`, `pdc20230c.html`, `pdc20630.html`), and they agree with the code above. This summary is in our own words.
 
-- **PDC20230-B** ("TurboChip B"):
+- **PDC20230B** ("TurboChip B"):
   - It has no config mode, and its speed is set by jumpers to 0, 1 or 2.
   - **Detection:** write `55h` to `1F2h`, then read it three times. The third read returns `00h`; other controllers return `55h`. PROMISE.SYS has the same check at `2D3Bh`, but nothing in 3.3 jumps to it.
   - The same three reads are needed as a "VLB sync" before 32-bit I/O.
-- **PDC20230-C** ("VG3", "TurboChip C"):
+- **PDC20230C** ("VG3", "TurboChip C"):
   - It uses the config-mode unlock above. Its jumpers give speeds 2, 4 or 6.
   - **`1F3h`:** bits 3–5 are the master speed and bits 0–2 the slave speed (0–7). Bit 6 is the bus clock: 1 for 33 MHz or slower.
-    - **Measured on Douglar's PDC20230-C, 2026-11-15, 33 MHz bus, drive as master: the fields are the other way round.** `47h` and `7Fh` gave the same data-port time (291 ns per word) and `C1h` gave 619 ns, so bits 0–2 are the master. IDETEST and VLBPIO now read them that way.
+    - **Measured on Douglar's PDC20230C, 2026-11-15, 33 MHz bus, drive as master: the fields are the other way round.** `47h` and `7Fh` gave the same data-port time (291 ns per word) and `C1h` gave 619 ns, so bits 0–2 are the master. IDETEST and VLBPIO now read them that way.
     - Bit 6 is confirmed: level 7 gave 380 ns per word with it clear (`BFh`) and 291 ns with it set (`FFh`, `7Fh`). The chip powers up with it clear (`80h`); PROMISE.SYS sets it. Bit 7 made no difference.
   - Speeds 0–7 run from 630 ns to 240 ns at 33 MHz (21 down to 8 clocks), and from 620 ns to 240 ns at 50 MHz.
   - `1F2h` bit 6 = 1 sets both drives to maximum speed. PROMISE.SYS 3.3 never sets it: its only `1F2h` writes are the unlock's `|= 80h` (`0ADCh`), `|= 01h` before leaving config mode (`352Dh`), and `& 7Fh` afterwards or when the unlock fails (`0AC9h`, `0AFAh`). VLBPIO level 5 sets it, to try it.

@@ -476,7 +476,7 @@ Space bar skips it:
   6 - ISA IDE card              F - Winbond W83759F
   7 - Mach Speed GTK6189        G - XT IDE card
   8 - PiC 1288A-125             H - Other
-  9 - Promise PDC20230-B
+  9 - Promise PDC20230B
   *** Space Bar to Skip ***
 
 A jumper-set card then gets questions about its jumpers, drawn as jumper

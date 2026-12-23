@@ -101,7 +101,7 @@ host moves the data through 1F0h with 32-bit `in`/`out`, and register 7 of the
 data to write, 10h = done). The device hooks 86Box's bus-master interface, so
 the drive reports ATA-4 with multiword DMA 0-2 and takes READ DMA (C8h) and
 WRITE DMA (CAh); while a transfer runs the device answers 1F0h from its
-buffer, and the drive's IRQ 14 is passed through at the end. The PDC20230-C
+buffer, and the drive's IRQ 14 is passed through at the end. The PDC20230C
 has no bus master, so the drive reports no DMA (IDENTIFY word 49 = 0C00h,
 word 63 = 0) and aborts C8h/CAh (status 51h, error 04h), and register 7 reads
 FFh. This is for the drivers: VLBPIO doesn't use
