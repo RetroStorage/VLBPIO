@@ -53,9 +53,11 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
   - **32-bit** works both ways: reads 432 ns per dword at 1 + 1 (+20% against two 16-bit reads), writes 282. From about 4 + 4 up a dword takes two cycles.
   - **16-sector check:** best 7,522 KB/s 32-bit (2 + 1) and 6,424 16-bit.
   - **With L1 off** (`HARDTIME 2015PL ADI2 CMD640 - TS4GCF 10F9DF.CSV`; HardTime's CPU loop ran at 22.3 MHz): about 18 ns more per 16-bit read, 34 per 32-bit read and 24–42 on average per write. The card's own timing is the same.
+- **HardTime at a 25 MHz bus (build 261222.1110, Am5x86 at 100 MHz, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`):** all 256 settings, read ahead off and on, 16- and 32-bit; every check passed. In clocks every time is the 33.3 MHz run's to about 0.1. Best 16-sector check: 5,642 KB/s, 32-bit at 2 + 1.
 
 ### Atronics IDE-2015PL
 
+- **HardTime at a 25 MHz bus (build 261222.1110, Am5x86 at 100 MHz, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`):** the 12 settings, every check passed, the same clocks as at 33.3 MHz to 0.2. A 16-bit word takes 1,503 ns read and 1,221 written at every setting; a dword 2,612 ns down to 615 (`04h`). Best 16-sector check: 5,162 KB/s.
 - **HardTime (build 261208.1919, TS4GCF serial hash 10F9DF, L1 on; `HARDTIME CMD640 2015PL - TS4GCF 10F9DF.CSV`):** the 12 settings VLBPIO's setter knows (the driver's default, PIO 3 and PIO 4 tables for each bus class). Every read, write and 16-sector check passed.
   - 16-bit reads took 1,126 ns per word and writes 917 ns at every setting: the timing registers don't change 16-bit transfers.
   - 32-bit reads and writes follow the `01h` count: two cycles of (count + 3) clocks per dword, plus the 1.2 clocks (36 ns) of overhead every chip shows in this test. That runs from 1,958 ns (default table for 50 MHz, `1Dh`) down to 458 ns (the PIO 3 or PIO 4 table for 25 MHz, `04h`). On this 33 MHz bus VLBPIO's level 4 (PIO 4 table, `05h`) gave 524 ns, and level 5 (the 25 MHz values) 458 ns.
@@ -238,6 +240,7 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 - **Timing formula (QD6500, build 261129.2112):** on Douglar's card (config `C7h`, bit 2 set, 33 MHz bus, QD6500.SYS not loaded) the data port follows the 9−/15− formula: `0Ch` (the value at boot) took 619 ns per word against 600 ns decoded (the other formula gives 660), and VLBPIO's `08h` 740 ns against 720 (780).
 
 - **HardTime strapped for over 33 MHz (build 261222.1110, TS4GCF F410B1, 33.3 MHz bus; `HARDTIME PDC20630 PDC20230-C BUS50, SiS601 TS8310A PDC20230-B QD6500 over-33 strap - SFCF8192 TS4GCF F410B1.CSV`, labelled "JP2-Autosense"):** Douglar moved the jumper from "Sense clock frequency from VL slot enabled" to "disabled". All 128 settings (active 1-8, recovery 3-18), 16- and 32-bit, every check passed, and the times fit those ranges, so the strap took. With HardTime's own 0.6 clocks a word off, a dword read is 2 x active + max(2 x r, r + 10) clocks and a write 2 x active + max(2 x r, r + 8), where r is the recovery less 2 at active 1 and less 1 at active 2, and at least 5. That fits 510 of the 512 times to 0.4 clocks; the other two are the dword times at 2 + 3, a clock longer. Best 16-sector check: 6,309 KB/s, at 1 + 5.
+- **HardTime at a 25 MHz bus (build 261222.1110, Am5x86 at 100 MHz, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`):** the jumper back on "Sense clock frequency from VL slot enabled" and all 120 settings (active 1-9 range), so the strap took. Every check passed, and every time is the same in clocks as at 33.3 MHz with that strap, to about 0.1. Best 16-sector check: 4,705 KB/s, at 2 + 2.
 
 ### QDI Vision 6580
 
@@ -259,7 +262,11 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 
 ### SIS 83C611
 
-- **HardTime:** not timed yet. A run labelled `sis611` only resumed the 83C601's and added its hung row.
+- **HardTime at 33.3 and 25 MHz (build 261222.1110, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`, labelled `611-33` and `sis611`):** wait states 7-0 with prefetch off and on, 16- and 32-bit; every check passed, also wait state 0 with prefetch on, which hangs the 83C601. (The two empty 33.3 MHz rows labelled `sis611` in HARDTIME.CSV are that 83C601 hang.)
+  - **In clocks both speeds agree.** Less HardTime's own time, a dword read takes 48, 44, 40, 36, 32, 28, 24 and 20 clocks at wait states 7-0, and a write 58, 58, 50, 46, 42, 38, 34 and 26.
+  - **Against the 83C601 with prefetch off:** 1 or 2 clocks more on each dword read and mostly 2 on a write.
+  - **Prefetch changes nothing**, as in the test below.
+  - **Best 16-sector check:** 5,461 KB/s at 33.3 MHz, 4,097 at 25.
 
 - **Prefetch test (S611-CF4):** level 5 with `/PF:ON` (the `20h` bit) passed verify but changed nothing: 412 ns per word and about 6,485 KB/s reads either way, in two runs each
 
@@ -341,6 +348,7 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
   - **32-bit writes with prefetch on (the bit also turns on posted writes) failed at slow settings:** WRITE BUFFER read back 1 or 4 bad words at 71 of the 91 settings with a cycle of 20 clocks or more (all 13 at 20 clocks), and at none of the 133 faster ones. 16-bit writes, and 32-bit with prefetch off, passed everywhere.
   - **L1 decides it:** the older run without a CPU column (`HARDTIME W83759A - TS4GCF 10F9DF.CSV`, so most likely L1 on) has the same 71 failures; the L1-off run (`HARDTIME ADD2 UMC8672 W83759A - TS4GCF SFCF8192.CSV`, CPU loop at 22.3 MHz) has none. So it needs the CPU's 32-bit writes to come quickly on a slow cycle; why is not settled.
   - **IDENTIFY read 1 word wrong** once, at 3 + 6 with prefetch on (run 416); the same setting's reads and writes passed.
+  - **At a 25 MHz bus (build 261222.1110, Am5x86 at 100 MHz, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`):** all 448 settings, and the times are the 33.3 MHz run's in clocks. Reads and the 16-sector check passed everywhere (best 5,706 KB/s with prefetch on, 3,754 off, at 2 + 2). The same 32-bit writes with prefetch on failed: 1 or 4 bad words at 60 settings, from a cycle of 18 clocks up (none of the 105 faster ones); 16-bit writes and prefetch off passed. IDENTIFY read 1 word wrong once, at 17 + 12 with prefetch on. A second card (F410B1) with the same fault, so it isn't the drive.
   - **Best 16-sector check:** prefetch on 7,612 KB/s 32-bit (3 + 2) and 6,178 16-bit (2 + 3); prefetch off 4,995 and 3,941.
 - **Second connector (secondary channel, VLB Edition `82f6c303…`, IDETEST build 261218.1921, TS4GCF serial hash 10F9DF, the card that passed every HardTime setting on the first connector):** with the secondary's IORDY on (`8Dh` = `00h` as POST leaves it, or `0Dh`), IDETEST `/P:2` froze the PC hard (Ctrl-Alt-Del dead) in its first IDENTIFY there. With `8Dh`/`8Fh` = `0Fh` (register timing at `8Ch` = `00h`, 17 + 15 clocks at 25 MHz, prefetch and posted writes off, IORDY off) it ran to the end: 1,751 ns per 16-bit word, 3,051 per dword, raw test (32-bit) write 1,133 KB/s, read 1,278 KB/s, but every read pass failed verify the same way: 579,909 bad dwords, bit 4 of the upper word (wrote `F7EE0094`, read `F7FE0094`). The same test with `/NO32` (16-bit transfers) passed (Douglar).
 

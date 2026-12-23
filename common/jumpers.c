@@ -143,32 +143,38 @@ static const char t_pics[] =
     "  JP12  " PC_ROW(PC_12, PC_23, PC_12, PC_23) "\n"
     "        Fast                       Slow";
 static const struct jopt o_pics[] = { { '0', "0", "=" }, { '1', "1", "=" }, { '2', "2", "=" }, { '3', "3", "=" }, { 0 } };
-/* The Winbond W83759F card's jumpers, pin 1 at the top: JP4 is a 2-pin
- * jumper (closed = IOCHRDY on) away from JP1; JP1/3 sets the bus speed
- * (the SP1 strap: pins 1&2 for 50 MHz, 2&3 for 33 MHz), and JP1/4 and
- * JP1/5, beside it, the cycle time. The bus answer uses the PiC's
- * options, "IORDY on, Configured for VLB > 33 MHz" and so on. */
-#define WB_B(x) "\xB3" x "\xB3"
-#define WB_ROW(a, b, c, d, e, f, g, h) WB_B(a) "  " WB_B(b) "   " WB_B(c) "  " WB_B(d) \
-    "   " WB_B(e) "  " WB_B(f) "   " WB_B(g) "  " WB_B(h)
-#define WB_ROW3(b, d, f, h) "     " WB_B(b) "        " WB_B(d) "        " WB_B(f) "        " WB_B(h)
-static const char t_wbb[] =
-    "IORDY (JP4) and bus speed (JP1/3):\n"
-    "  Select     0          1          2          3\n"
-    "          JP4 JP1/3  JP4 JP1/3  JP4 JP1/3  JP4 JP1/3\n"
-    "  Pin 1   " WB_ROW(CT_J, CT_J, CT_J, CT_P, CT_P, CT_J, CT_P, CT_P) "\n"
-    "  Pin 2   " WB_ROW(CT_J, CT_J, CT_J, CT_J, CT_P, CT_J, CT_P, CT_J) "\n"
-    "  Pin 3   " WB_ROW3(CT_P, CT_J, CT_P, CT_J) "\n"
-    "          \xFBIORDY     \xFBIORDY     -IORDY     -IORDY\n"
-    "          Bus>=40    Bus<=33    Bus>=40    Bus<=33";
+/* The Winbond W83759F card's jumpers. JP4 is a 2-pin jumper (closed =
+ * IOCHRDY on) away from JP1. JP1-3, JP1-4 and JP1-5 are three upright
+ * 3-pin jumpers side by side, drawn as one block with pin 1 at the top:
+ * JP1-3 is the bus speed (pins 1&2 for 50 MHz, 2&3 for 33 MHz), JP1-4 and
+ * JP1-5 the cycle time. The answers are logged as "IORDY on, Configured
+ * for VLB > 33 MHz, cycle 240 ns"; IDETEST's winbond_guess reads the bus
+ * speed from that. */
+#define WB_C(a, b, c) "\xB3 " a " " b " " c " \xB3"
+#define WB_ROW(a, b, c, d) a "    " b "    " c "    " d
+static const char t_wbi[] =
+    "IORDY jumper (JP4, 2 pins, away from JP1):\n"
+    "  Select     0          1\n"
+    "  JP4      " PC_C2 "      " PC_O2 "\n"
+    "          \xFBIORDY     -IORDY";
+static const struct jopt o_wbi[] = { { '0', "on", "=" }, { '1', "off", "=" }, { 0 } };
+#define WB_HEAD "  JP1-      3 4 5        3 4 5        3 4 5        3 4 5\n"
+#define WB_TIME "           600ns        500ns        400ns        240ns"
 static const char t_wbc[] =
-    "Cycle time (JP1/4, JP1/5), slowest first:\n"
-    "  Select     0          1          2          3\n"
-    "          JP1 4/5    JP1 4/5    JP1 4/5    JP1 4/5\n"
-    "  Pin 1   " CT_ROW(CT_J, CT_J, CT_P, CT_J, CT_J, CT_P, CT_P, CT_P) "\n"
-    "  Pin 2   " CT_ROW(CT_J, CT_J, CT_J, CT_J, CT_J, CT_J, CT_J, CT_J) "\n"
-    "  Pin 3   " CT_ROW(CT_P, CT_P, CT_J, CT_P, CT_P, CT_J, CT_J, CT_J) "\n"
-    "           600ns      500ns      400ns      240ns";
+    "Bus speed (JP1-3) and cycle time (JP1-4, JP1-5), slowest first:\n"
+    "  33 MHz      0            1            2            3\n"
+    WB_HEAD
+    "  Pin 1   " WB_ROW(WB_C(CT_P, CT_J, CT_J), WB_C(CT_P, CT_P, CT_J), WB_C(CT_P, CT_J, CT_P), WB_C(CT_P, CT_P, CT_P)) "\n"
+    "  Pin 2   " WB_ROW(WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J)) "\n"
+    "  Pin 3   " WB_ROW(WB_C(CT_J, CT_P, CT_P), WB_C(CT_J, CT_J, CT_P), WB_C(CT_J, CT_P, CT_J), WB_C(CT_J, CT_J, CT_J)) "\n"
+    WB_TIME "\n"
+    "\n"
+    "  50 MHz      4            5            6            7\n"
+    WB_HEAD
+    "  Pin 1   " WB_ROW(WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_P, CT_J), WB_C(CT_J, CT_J, CT_P), WB_C(CT_J, CT_P, CT_P)) "\n"
+    "  Pin 2   " WB_ROW(WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J), WB_C(CT_J, CT_J, CT_J)) "\n"
+    "  Pin 3   " WB_ROW(WB_C(CT_P, CT_P, CT_P), WB_C(CT_P, CT_J, CT_P), WB_C(CT_P, CT_P, CT_J), WB_C(CT_P, CT_J, CT_J)) "\n"
+    WB_TIME;
 /* The Promise PDC20230B speed jumpers, drawn in code page 437: two
  * 3-pin headers side by side, a block for a pin under a jumper cap and a
  * dot for a bare pin. Options with the info "=" are in the picture and
@@ -259,7 +265,11 @@ static const struct jopt o_418[] = {
     { '0', "18T/37T (0)", "=" }, { '1', "18T/37T (1)", "=" }, { '2', "15T/30T (2)", "=" },
     { '3', "10T/20T (3)", "=" }, { '4', "15T/19T (4)", "=" }, { '5', "10T/14T (5)", "=" },
     { '6', "9T/13T (6)", "=" }, { '7', "5T/9T (7)", "=" }, { 0 } };
-static const struct jopt o_wb[] = { { '0', "600 ns", "=" }, { '1', "500 ns", "=" }, { '2', "400 ns", "=" }, { '3', "240 ns", "=" }, { 0 } };
+static const struct jopt o_wb[] = {
+    { '0', "<= 33 MHz, cycle 600 ns", "=" }, { '1', "<= 33 MHz, cycle 500 ns", "=" },
+    { '2', "<= 33 MHz, cycle 400 ns", "=" }, { '3', "<= 33 MHz, cycle 240 ns", "=" },
+    { '4', "> 33 MHz, cycle 600 ns", "=" },  { '5', "> 33 MHz, cycle 500 ns", "=" },
+    { '6', "> 33 MHz, cycle 400 ns", "=" },  { '7', "> 33 MHz, cycle 240 ns", "=" }, { 0 } };
 
 static const struct jq jumpq[] = {
     { "Chaintech CT9000", "IORDY", t_ctb, 0, o_ctb },
@@ -274,8 +284,8 @@ static const struct jq jumpq[] = {
     { "UMC UM82C871F", "JPC", t_jpc, 0, o_jpc },
     { "UMC UM82C871F", "JPR", t_jpr, 0, o_jpr },
     { "UMC UM85C418F", "JP1", t_418, 0, o_418 },
-    { "Winbond W83759F", "IORDY", t_wbb, 0, o_picb },
-    { "Winbond W83759F", "cycle", t_wbc, 0, o_wb },
+    { "Winbond W83759F", "IORDY", t_wbi, 0, o_wbi },
+    { "Winbond W83759F", "Configured for VLB", t_wbc, 0, o_wb },
     { 0 } };
 
 /* One key: Space (or Esc) returns -1; Enter, function and arrow keys

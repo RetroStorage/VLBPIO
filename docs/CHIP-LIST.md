@@ -36,8 +36,8 @@ One row per chip; the details for each are in its own section below.
 | [QDI Vision 5500](#qdi-vision-5500) | PIO-2? | Unknown | ? | ? | ? | ? | N |  |
 | [QDI Vision 6500](#qdi-vision-6500) | PIO-3 | Software | 7659 | 6863 | 0.33 | +29% | N | 0/9 |
 | [QDI Vision 6580](#qdi-vision-6580) | PIO-4 | Software | 10143 | 10109 | 0.20 | +59% | +20% | 0/3 |
-| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails |  |
-| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% | 2/0 |
+| [SIS 83C601](#sis-83c601) | PIO-3 | Software | 6830 | 4643 | 0.35 | +35% | Fails | 2/0 |
+| [SIS 83C611](#sis-83c611) | PIO-3 | Software | 6490 | 4333 | 0.35 | +28% | +0% | 4/0 |
 | [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N |  |
 | [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N |  |
 | [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N |  |
@@ -204,7 +204,7 @@ What the chips take:
 - **Most, KB/s:** what level 5 comes to at 33.3 MHz if nothing else took time. Disk reads reach about 90% of it.
 - **Extra:** extra/gap in bus clocks, for the formula under the table.
 - **`~`** is worked out, not measured.
-- **At 25 MHz** the settings count the same clocks, but some chips add less: a 32-bit read is about 2 clocks shorter on the UM8672 and Lion3+, and wherever the gap counts on the HT-6560A, QD6580 and OPTi with prefetch off and the HT-6560B with it on. The VIA, CMD 640 and Promise chips take the same clocks at both. Not timed at 25 MHz: QD6500, SiS VL-IDE, ADI/2, 2015PL and W83759A.
+- **At 25 MHz** the settings count the same clocks, but some chips add less: a 32-bit read is about 2 clocks shorter on the UM8672 and Lion3+, and wherever the gap counts on the HT-6560A, QD6580 and OPTi with prefetch off and the HT-6560B with it on. The VIA, CMD 640, Promise chips, QD6500, SiS 83C611, ADI/2, 2015PL and W83759A take the same clocks at both. Not timed at 25 MHz: the SiS 83C601.
 - **A slower CPU** adds a clock or so to the fastest settings.
 
 | Chip | Prefetch | Extra, clk | Level 0, clk | 1, clk | 2, clk | 3, clk | 4, clk | 5, clk | Most, KB/s |
@@ -227,8 +227,9 @@ What the chips take:
 | Dataworld ADD2 ᵈ | off | ᵈ | 36 | 26 | 24 | 22 | 22 | 16 | 8,100 |
 | Dataworld ADD2 ᵈ | on | 10/0 | 50 | 36 | 26 | 22 | 16 | 14 | 9,300 |
 | QDI QD6500 | – | 0/9 | 48 | 27 | 21 | 19 | 19 | 17 | 7,700 |
-| SiS VL-IDE | off | 2/0 | 46 | 34 | 30 | 26 | 22 | 19 | 6,900 |
-| SiS VL-IDE | on | -3/0 | 41 | 29 | 25 | 21 | 17 | | |
+| SiS 83C611 | on or off | 4/0 | 48 | 36 | 32 | 28 | 24 | 20 | 6,500 |
+| SiS 83C601 | off | 2/0 | 46 | 34 | 30 | 26 | 22 | 19 | 6,900 |
+| SiS 83C601 | on | -3/0 | 41 | 29 | 25 | 21 | 17 | | |
 | UMC UM8672 | – | 2/11 | 80 | 30 | 23 | 21 | 21 | 21 | 6,200 |
 | Winbond W83759A | off | 11/0 | 75 | 37 | 27 | 23 | 21 | 21 | 6,200 |
 | Winbond W83759A | on | 2/0 | 66 | 28 | 18 | 14 | 12 | 12 | 10,900 |
@@ -275,7 +276,7 @@ A 32-bit read is two 16-bit cycles on the cable, plus what the chip adds. Fitted
 
 ⁵ Promise: clocks per speed from MR BIOS 3.21. The bus clock bit (`1F3h` bit 6) is set on a bus of 34 MHz or slower and clear on a faster one, which gives the two sets of clocks: 21, 20, 17, 16, 13, 12, 9, 8 and 31, 28, 26, 25, 20, 19, 15, 12 for speeds 0–7. With the bit set, both chips measured those clocks at 25 and 33.3 MHz, and speed 7 measured 7 clocks with fast mode on the PDC20630. IORDY mode on the PDC20630 and the maximum speed bit on the PDC20230C each made a 32-bit read and a 32-bit write 12 clocks: two cycles of 6. Both chips run one cycle straight after another, with no clocks added. With the bit clear (timed on a 33.3 MHz bus) both chips measured MR BIOS's clocks too. Fast mode on the PDC20630 is then 9 clocks. Maximum speed on the PDC20230C and IORDY mode on the PDC20630 are 6 clocks whichever way the bit is set: 150 ns at 40 MHz and 120 ns at 50. The PDC20230C gets maximum speed from level 3 up, and from level 4 up on a bus over 34 MHz: below that its cycle would be too short for the drive (180 ns for PIO 2 at 33.3 MHz, 150 for PIO 3 at 40). "max" is the maximum speed bit; on the PDC20630 it changes nothing, and its level 5 is fast mode too. The PDC20630's levels 3–5 use fast mode, not IORDY mode: with IORDY mode on, writes to the disk hung the PC on Douglar's board. VLBPIO sets IORDY mode only when asked, at the levels where the PDC20230C gets maximum speed (6 clocks, 180 ns at 33.3 MHz). Fast mode is set only for a drive that lists PIO 3 or better; with a slower drive the PDC20630's levels 3–5 are the same as level 2.
 
-⁶ SiS VL-IDE: timed at 33.3 MHz only: 8 clocks at wait state 0 and 2 more for each wait state, on reads. The prefetch buffer takes 2 off, and writes are longer. The other speeds assume bus clocks. ATronics 2015PL: the vendor driver's tables, a set for each bus speed; the cycle is the count in register `01h` + 3 clocks (timed at 33.3 MHz only, 32-bit). Level 5 uses the PIO 4 values of the next slower bus where they differ. 16-bit transfers don't follow the setting. SiS 85C407: what its three BIOS settings are in ns isn't known.
+⁶ SiS VL-IDE: timed at 33.3 MHz, the 83C611 at 25 MHz too (the same clocks): 8 clocks at wait state 0 and 2 more for each wait state, on reads. On the 83C601 the prefetch buffer takes 2 off; on the 83C611 it does nothing. Writes are longer. The other speeds assume bus clocks. ATronics 2015PL: the vendor driver's tables, a set for each bus speed; the cycle is the count in register `01h` + 3 clocks (timed at 25 and 33.3 MHz, 32-bit). Level 5 uses the PIO 4 values of the next slower bus where they differ. 16-bit transfers don't follow the setting. SiS 85C407: what its three BIOS settings are in ns isn't known.
 
 ⁷ Holtek HT-6560B: level 5 keeps active 3. Every active-2 setting tried except 2 + 16 failed, with three different cards, and left the card not answering until a reset; active 3 passed down to 3 + 2. VLBPIO leaves prefetch off: with it on, every read is slower.
 
@@ -972,7 +973,8 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | | 5 | Prefetch buffer |
 | 4 | | What `1F2h` reads, written back |
 
-- A wait state is 2 clocks a cycle at 33.3 MHz, from about 8 clocks at wait state 0 (32-bit reads).
+- A wait state is 2 clocks a cycle, from about 8 clocks at wait state 0 (32-bit reads), at 25 and 33.3 MHz alike. The 83C611 adds 4 clocks to a 32-bit read, the 83C601 about 2.
+- **Prefetch:** the bit changes nothing on this chip, and every setting works with it on.
 - **Readback:** the timing can't be read. IDETEST shows the byte VLBPIO left, or the VLB Edition's. The chip does answer the `1F2h` reads between the bytes of the sequence (the third byte is built from one of them); `IDETEST /PROBE /V` and `VLBPIO /V` log every one, to look for a difference between the 83C601 and the 83C611.
 - **How VLBPIO sets it:**
   - Byte 1: `70h` + n, the secondary at 7 and the primary at 7, 4, 3, 2, 1, 0 for levels 0–5: an even spread, not a calculation.
@@ -1266,16 +1268,16 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **IDE ports:** 2
 - **Fastest mode:** PIO-2
 - **Config method:** Jumper
-- **Config Jumpers:** JP4 (2-pin, away from JP1) closed for IOCHRDY. JP1/3 is the bus speed (the SP1 strap): pins 1&2 for 50 MHz, 2&3 for 33 MHz. IDETEST asks for JP4 and JP1/3 together (0: IORDY on, 40/50 MHz; 1: IORDY on, 33 MHz or slower; 2: IORDY off, 40/50 MHz; 3: IORDY off, 33 MHz or slower), then the cycle time, 0 (600 ns) to 3 (240 ns).
+- **Config Jumpers:** JP4 (2-pin, away from JP1) closed for IOCHRDY. JP1-3, JP1-4 and JP1-5 are three upright 3-pin jumpers in a row. JP1-3 is the bus speed (the SP1 strap): pins 1&2 for 50 MHz, 2&3 for 33 MHz. JP1-4 and JP1-5 are the cycle time. IDETEST and HardTime ask for JP4 (0: IORDY on, 1: off), then for the row: 0-3 with JP1-3 at 33 MHz, 4-7 at 50 MHz, each from 600 ns down to 240 ns.
 
-| Cycle (label) | JP1/4 | JP1/5 | JP1/3 on 50 MHz | JP1/3 on 33 MHz |
+| Cycle (label) | JP1-4 | JP1-5 | JP1-3 on 50 MHz | JP1-3 on 33 MHz |
 |---|---|---|---|---|
 | 600 ns (slowest) | 1&2 | 1&2 | 1,133 ns / 38 clk | 1,133 ns / 38 clk |
 | 500 ns | 2&3 | 1&2 | 1,012 ns / 34 clk | not run |
 | 400 ns | 1&2 | 2&3 | 805 ns / 27 clk | not run |
 | 240 ns (fastest) | 2&3 | 2&3 | 681 ns / 23 clk | 1,133 ns / 38 clk |
 
-- **Timing per setting:** all measured. With JP1/3 at 33 MHz the card ran at its slowest whatever the cycle jumpers said, so that position seems to be the reverse of its label.
+- **Timing per setting:** all measured with JP1-3 at 50 MHz, two at 33 MHz. With JP1-3 at 33 MHz the card ran at its slowest whatever the cycle jumpers said, so that position seems to be the reverse of its label.
 - **Notes:** Linux pata_legacy (5.10; current mainline no longer has the VL-bus chip code) lists the plain W83759 with the jumper-only chips (GoldStar, PIC, UM82C871F, PDC20230B)
 - **Detection:** none.
   - No config registers: on Douglar's card nothing answers at any Winbond port, nor at Linux's ports `130h`/`1B0h`. No software interface found.
