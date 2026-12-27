@@ -19,20 +19,30 @@
  *
  *          Then the chip answers 1F2h reads itself, through a short
  *          sequence of writes (each also reaches the drive):
- *            reads D3h (the ID);       write 1 = wait states (low nibble
- *                                      primary, high secondary)
- *            reads the wait states;    write 2 must be B5h, else it ends
- *            reads the option byte;    write 3 = options (02h PIO 3,
- *                                      10h post write, 20h prefetch)
- *            reads the last register;  write 4 = it, and the sequence ends
- *          Any access to another task-file port or 3F6h also ends it (and
+ *            F3h, the handshake;       reads D3h
+ *            1 = the wait states (low  reads FFh, before and after the
+ *                nibble primary, high  write: it can't be read back
+ *                secondary)
+ *            2 = B5h, else the         keeps a low digit of its own: 1 on
+ *                sequence ends         the 83C601, 3 on the 83C611
+ *            3 = options (02h PIO 3,   reads back; 00h on the 83C601 and
+ *                10h post write, 20h   0Ch on the 83C611 before it is set
+ *                prefetch)
+ *            4 = as read, and the      reads 0Ch and 0Eh
+ *                sequence ends
+ *          The first read after a write shows the register just written,
+ *          the reads after it the next one. The values are one VLBPIO /V
+ *          run on each real card: whether the low digit marks the chip or
+ *          a strap on the card, and what byte 4 reads at power-on, isn't
+ *          known. Any access to another task-file port or 3F6h also ends it (and
  *          goes to the drive). The primary wait states slow the data port
  *          of both primary drives, the secondary ones (high nibble) both
  *          secondary drives; the card has two channels, and no bit that
  *          turns the secondary off is known. There's no data book with their cycle times, so
- *          these are what HARDTIME measured on a real 83C611 card, for reads
- *          (prefetch, option bit 5, off and on) and writes at wait states
- *          0-7. The rest is stored only.
+ *          these are what HARDTIME measured on a real card of each chip, for
+ *          reads (prefetch, option bit 5, off and on) and writes at wait
+ *          states 0-7. The 83C611 takes a clock a word more, and prefetch
+ *          does nothing on it. The rest is stored only.
  *
  * Authors: Douglar's VLB project, with Claude.
  *
@@ -73,11 +83,17 @@ sisvl_log(const char *fmt, ...)
     }
 }
 
+enum { SISVL_601 = 0, SISVL_611 = 1 };
+
 typedef struct sisvl_t {
+    uint8_t chip;
     uint8_t step;  /* unlock reads matched: 1 = 1F3h, 2-5 = 1F2h */
     uint8_t cfg;   /* in the config sequence */
     uint8_t cstep; /* writes taken in it */
+    uint8_t next;  /* 1F2h read since the last write: the next register shows */
     uint8_t ws;
+    uint8_t wsset; /* wait states written since power-on */
+    uint8_t b2;
     uint8_t opt;
     uint8_t last;
 } sisvl_t;
@@ -85,23 +101,30 @@ typedef struct sisvl_t {
 static void
 sisvl_timing(const sisvl_t *dev)
 {
-    /* Writes at wait states 0-7, in clocks, 16-bit and 32-bit. */
+    /* The 83C601's writes at wait states 0-7, in clocks, 16-bit and 32-bit. */
     static const uint8_t wr16[8] = { 13, 17, 19, 21, 23, 25, 29, 29 };
     static const uint8_t wr32[8] = { 24, 32, 36, 40, 44, 48, 56, 56 };
-    const int            pf      = (dev->opt >> 5) & 1; /* third byte bit 5: prefetch */
+    const int            is611   = (dev->chip == SISVL_611);
+    const int            pf      = !is611 && ((dev->opt >> 5) & 1); /* third byte bit 5: prefetch */
+    /* The 83C601 has the 83C611's extra clock too, until its wait states
+       are written. */
+    const int            slow    = is611 || !dev->wsset;
 
     for (int ch = 0; ch < 2; ch++) {
         const int n    = (ch ? (dev->ws >> 4) : dev->ws) & 7;
         int       rd16 = 10 + (2 * n) - (pf ? 3 : 0);
         int       rd32 = 18 + (4 * n) - (pf ? 5 : 0);
 
-        if (!pf && (n == 0)) {
+        if (slow) {
+            rd16 = 11 + (2 * n);
+            rd32 = 20 + (4 * n);
+        } else if (!pf && (n == 0)) {
             rd16 = 11;
             rd32 = 19;
         }
         for (int d = 0; d < 2; d++) {
             ide_set_drive_pio_times(ch, d, 0, rd16, rd32);
-            ide_set_drive_pio_times(ch, d, 1, wr16[n], wr32[n]);
+            ide_set_drive_pio_times(ch, d, 1, wr16[n] + slow, wr32[n] + (2 * slow));
         }
     }
 }
@@ -135,6 +158,7 @@ sisvl_set_cfg(sisvl_t *dev, int on)
                       sisvl_cfg_writeb, sisvl_cfg_writew, NULL, dev);
         io_sethandler(0x03f6, 1, sisvl_cfg_readb, NULL, NULL, sisvl_cfg_writeb, NULL, NULL, dev);
         dev->cstep = 0;
+        dev->next  = 0;
     } else {
         io_removehandler(0x01f0, 8, sisvl_cfg_readb, sisvl_cfg_readw, NULL,
                          sisvl_cfg_writeb, sisvl_cfg_writew, NULL, dev);
@@ -177,12 +201,14 @@ sisvl_snoop_write(uint16_t addr, uint8_t val, void *priv)
 static uint8_t
 sisvl_cfg_value(const sisvl_t *dev)
 {
-    switch (dev->cstep) {
+    switch (dev->cstep + dev->next) {
         case 0:
             return 0xd3;
         case 1:
-            return dev->ws;
+            return 0xff; /* the wait states */
         case 2:
+            return dev->b2;
+        case 3:
             return dev->opt;
         default:
             return dev->last;
@@ -195,8 +221,11 @@ sisvl_cfg_readb(uint16_t addr, void *priv)
     sisvl_t *dev = (sisvl_t *) priv;
     uint8_t  ret;
 
-    if (addr == 0x01f2)
-        return sisvl_cfg_value(dev);
+    if (addr == 0x01f2) {
+        ret       = sisvl_cfg_value(dev);
+        dev->next = 1;
+        return ret;
+    }
 
     sisvl_set_cfg(dev, 0);
     if (addr == 0x03f6)
@@ -230,9 +259,11 @@ sisvl_cfg_writeb(uint16_t addr, uint8_t val, void *priv)
     }
 
     ide_writeb(addr, val, ide_boards[0]);
+    dev->next = 0;
     switch (dev->cstep) {
         case 0:
             dev->ws    = val;
+            dev->wsset = 1;
             dev->cstep = 1;
             sisvl_timing(dev);
             sisvl_log("SiS VL-IDE: wait states %02X (primary %i, secondary %i)\n",
@@ -243,6 +274,7 @@ sisvl_cfg_writeb(uint16_t addr, uint8_t val, void *priv)
                 sisvl_set_cfg(dev, 0);
                 break;
             }
+            dev->b2    = (val & 0xf0) | (dev->b2 & 0x0f);
             dev->cstep = 2;
             break;
         case 2:
@@ -269,6 +301,20 @@ sisvl_cfg_writew(uint16_t addr, uint16_t val, void *priv)
 }
 
 static void
+sisvl_power_on(sisvl_t *dev)
+{
+    const int is611 = (dev->chip == SISVL_611);
+
+    dev->step  = 0;
+    dev->ws    = 0x77;
+    dev->wsset = 0;
+    dev->b2    = is611 ? 0x03 : 0x01;
+    dev->opt   = is611 ? 0x0c : 0x00;
+    dev->last  = is611 ? 0x0e : 0x0c;
+    sisvl_timing(dev);
+}
+
+static void
 sisvl_reset(void *priv)
 {
     sisvl_t *dev = (sisvl_t *) priv;
@@ -278,11 +324,7 @@ sisvl_reset(void *priv)
     sisvl_snoop(dev, 0);
     sisvl_snoop(dev, 1);
 
-    dev->step = 0;
-    dev->ws   = 0x77;
-    dev->opt  = 0x00;
-    dev->last = 0x00;
-    sisvl_timing(dev);
+    sisvl_power_on(dev);
 }
 
 static void
@@ -298,12 +340,33 @@ sisvl_init(UNUSED(const device_t *info))
 
     device_add(&ide_vlb_2ch_device);
 
+    dev->chip = device_get_config_int("chip");
     sisvl_snoop(dev, 1);
-    dev->ws = 0x77;
-    sisvl_timing(dev);
+    sisvl_power_on(dev);
 
     return dev;
 }
+
+// clang-format off
+static const device_config_t sisvl_config[] = {
+    {
+        .name           = "chip",
+        .description    = "Chip",
+        .type           = CONFIG_SELECTION,
+        .default_string = NULL,
+        .default_int    = SISVL_601,
+        .file_filter    = NULL,
+        .spinner        = { 0 },
+        .selection      = {
+            { .description = "83C601", .value = SISVL_601 },
+            { .description = "83C611", .value = SISVL_611 },
+            { .description = "" }
+        },
+        .bios           = { { 0 } }
+    },
+    { .name = "", .description = "", .type = CONFIG_END }
+};
+// clang-format on
 
 const device_t ide_sisvl_vlb_device = {
     .name          = "SiS VL-IDE (83C601/611) VLB",
@@ -316,7 +379,7 @@ const device_t ide_sisvl_vlb_device = {
     .available     = NULL,
     .speed_changed = NULL,
     .force_redraw  = NULL,
-    .config        = NULL,
+    .config        = sisvl_config,
     .short_name    = "SiS VL-IDE",
     .ide_boards    = ide_boards_pri_sec
 };

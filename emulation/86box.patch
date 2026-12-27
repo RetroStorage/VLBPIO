@@ -3,13 +3,14 @@ Douglar's VLB project, with Claude, 2026. GPL v2 or later, as 86Box.
 Against github.com/86Box/86Box commit b9b4e10fa93e7deaa5591b601a26c098e08d52dc
 
 diff --git a/src/disk/CMakeLists.txt b/src/disk/CMakeLists.txt
-index cd341e3..114768c 100644
+index cd341e3..92810a5 100644
 --- a/src/disk/CMakeLists.txt
 +++ b/src/disk/CMakeLists.txt
-@@ -30,10 +30,24 @@ add_library(hdd OBJECT
+@@ -30,10 +30,25 @@ add_library(hdd OBJECT
      hdc_esdi_at.c
      hdc_esdi_mca.c
      hdc_xtide.c
++    hdc_xtide_rev4.c
 +    hdc_ch37x.c
 +    hdc_ch376.c
      hdc_ide.c
@@ -32,10 +33,18 @@ index cd341e3..114768c 100644
      hdc_ide_cmd646.c
      hdc_ide_pdc202xx.c
 diff --git a/src/disk/hdc.c b/src/disk/hdc.c
-index 8774d8b..68e3907 100644
+index 8774d8b..d85b631 100644
 --- a/src/disk/hdc.c
 +++ b/src/disk/hdc.c
-@@ -85,6 +85,8 @@ static const struct {
+@@ -66,6 +66,7 @@ static const struct {
+     { &st506_xt_dtc5150x_device,          HDD_BUS_MFM  },
+     { &st506_xt_xebec_device,             HDD_BUS_MFM  },
+     { &xtide_device                         },
++    { &xtide_rev4_device                    },
+     { &jride_device                         },
+     { &st506_xt_st11_m_device,            HDD_BUS_MFM  },
+     { &st506_xt_st11_r_device,            HDD_BUS_MFM  },
+@@ -85,6 +86,8 @@ static const struct {
      { &xtide_at_2ch_device                  },
      { &xtide_at_ps2_device                  },
      { &xtide_at_ps2_2ch_device              },
@@ -44,7 +53,7 @@ index 8774d8b..68e3907 100644
      { &ide_ter_device                       },
      { &ide_qua_device                       },
      { &st506_at_wd1003_device,            HDD_BUS_MFM  },
-@@ -103,7 +105,22 @@ static const struct {
+@@ -103,7 +106,22 @@ static const struct {
      { &ide_vlb_device                       },
      { &ide_vlb_2ch_device                   },
      { &ide_opti611_vlb_device               },
@@ -443,7 +452,7 @@ index 1036d70..69622f3 100644
  ide_clear_bus_master(int board)
  {
 diff --git a/src/include/86box/hdc.h b/src/include/86box/hdc.h
-index 99de56b..d7cda1b 100644
+index 99de56b..0aa32bd 100644
 --- a/src/include/86box/hdc.h
 +++ b/src/include/86box/hdc.h
 @@ -93,6 +93,20 @@ extern const device_t ide_pc87410_device;                       /* National Semi
@@ -467,7 +476,14 @@ index 99de56b..d7cda1b 100644
  
  extern const device_t ide_rz1000_pci_device;                    /* PC Technology RZ-1000 PCI */
  extern const device_t ide_rz1000_pci_single_channel_device;     /* PC Technology RZ-1000 PCI (Only primary channel) */
-@@ -127,6 +141,8 @@ extern const device_t xtide_at_2ch_device;     /* xtide_at_2ch */
+@@ -121,12 +135,15 @@ extern const device_t xta_st50x_device;           /* ST-50X */
+ extern const device_t xta_st50x_pc5086_device;    /* ST-50X (PC5086) */
+ 
+ extern const device_t xtide_device;            /* xtide_xt */
++extern const device_t xtide_rev4_device;       /* xtide_rev4: XT-IDE Rev 4, hi-speed or compatibility mode */
+ extern const device_t jride_device;            /* jride_pcjr */
+ extern const device_t xtide_at_device;         /* xtide_at */
+ extern const device_t xtide_at_2ch_device;     /* xtide_at_2ch */
  extern const device_t xtide_acculogic_device;  /* xtide_ps2 */
  extern const device_t xtide_at_ps2_device;     /* xtide_at_ps2 */
  extern const device_t xtide_at_ps2_2ch_device; /* xtide_at_ps2_2ch */

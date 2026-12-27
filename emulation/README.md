@@ -3,6 +3,7 @@
 Source for VL-bus IDE controllers that [86Box](https://github.com/86Box/86Box)
 doesn't have, made to test VLBPIO, IDETEST, HARDTIME and a BIOS without the
 cards. Two ISA cards with a USB host chip (CH375B and CH376) are here too.
+So is the 8-bit XT-IDE Rev 4.
 
 **What these devices are.** Each is a model of the chip built from what
 software does to it (the vendor drivers, Linux, our own tools) and from what
@@ -57,7 +58,7 @@ Timing is written to the 86Box log and paces the data port; see "Speed" below.
 | `ide_vt83c461_vlb` | `src/disk/hdc_ide_vt83c461.c` | F0B4h, F0B8h, F0BCh | 03h to F0B4h opens, 04h closes; index F0B8h / data F0BCh; register 07h keeps bits 0-1 (FFh reads 03h); 03h/04h and 08h/09h timing |
 | `ide_add2_vlb` | `src/disk/hdc_ide_add2.c` | 100h-1C0h (+0, 1) | ID reads: 85h, index, 85h, then base+1 reads 0Ah = 41h, 17h = B5h. Timing: index then value, no 85h, registers 80h-83h and 87h, not readable |
 | `ide_lion3_vlb` | `src/disk/hdc_ide_lion3.c` | task file | Window opened by `in 1F3h, 1F2h, 3F6h, 3F6h, 1F2h, 1F2h` with nothing else between; then 1F0h index / 1F1h data for registers 0-7 (5 = 70h: bits 7-5 = 011b), and `in 1F5h` closes it. The drive is cut off while it's open. Registers 0, 1 time the primary's drives, 2, 3 the second port's (taken from LION3.SYS's tables); the second port (170h, `ide_vlb_2ch_device`) is absent until register 6 bit 7 is set, as the vendor's IDEPORT2.SYS does |
-| `ide_sisvl_vlb` | `src/disk/hdc_ide_sisvl.c` | task file | `in 1F3h`, `in 1F2h` ×4, `out 1F2h,F3h` unlocks; then 1F2h reads D3h, and the writes go wait states, B5h, options, last byte, as S134XM1/SIS611 write them (each also reaches the drive); any other task-file access ends it. The wait-state byte's low nibble times the primary, the high nibble the secondary |
+| `ide_sisvl_vlb` | `src/disk/hdc_ide_sisvl.c` | task file | `in 1F3h`, `in 1F2h` ×4, `out 1F2h,F3h` unlocks; then `1F2h` reads D3h, and the writes go wait states, B5h, options, last byte, as S134XM1/SIS611 write them (each also reaches the drive). The first read after a write shows the register just written, the reads after it the next one; the wait states always read FFh. The option "Chip" picks the 83C601 (the default) or the 83C611: they differ in the low digit of the second byte (1 or 3), the options and last byte at power-on (00h 0Ch or 0Ch 0Eh) and the speed. The reads are one run on each real card; any other task-file access ends it. The wait-state byte's low nibble times the primary, the high nibble the secondary |
 | `ide_vicx_vlb` | `src/disk/hdc_ide_vicx.c` | 26h, 2Ah, 2Eh or 34h (+0, 1) | Card 0-7 (an option). `50h+n`, `58h+n` to the index port unlocks; register 0Fh = 09h read-only, 01h read/write, 02h bits 7-5 = card, 04h/05h and 08h/09h timing |
 | `ide_2015pl_vlb` | `src/disk/hdc_ide_2015pl.c` | B0h or E0h (+0, 4) | Index / data at +4, registers 0-7 read/write; 00h/01h primary timing, 02h/03h secondary, 04h bit 5 secondary on (off at power-on, so the secondary is absent until it's set). Default B0h, where IDETEST found Douglar's card |
 
@@ -93,6 +94,9 @@ The exceptions:
 - Writes aren't checked: the emulated disk refuses WRITE BUFFER.
 - The VIC-X's cycle is active + recovery, never measured on a card.
 - Nothing models a drive that can't keep up with a fast setting.
+- The SiS 83C601 and 83C611 are timed apart, checked 2026-12-27: 61 reads, 0.2
+  clocks off on average and 0.5 at worst. The real 83C601 hangs at wait state 0
+  with prefetch on; the emulated one doesn't.
 
 **Promise DMA.** Only the PDC20630 has it (PROMISE.SYS 3.3 uses it only after the
 1F8h test passes). It's the chip's own DMA, not ISA DMA: the
@@ -338,3 +342,36 @@ Left out:
 - erasing a directory with files in it frees the directory but not its
   files (logged);
 - BYTE_READ of a directory reads nothing.
+
+## XT-IDE Rev 4
+
+`src/disk/hdc_xtide_rev4.c`, `hdc_1 = xtide_rev4`: the 8-bit ISA card by
+Glitch Works and the VCF forums (4, 4A and 4B; Rev 2 and 3 work alike).
+86Box's own `xtide` has the Rev 1 register map only. The decoding is from the
+card's schematic, the switches from minuszerodegrees.net. There was no card
+to check it on.
+
+- **Mode, J1/J2 (`hi_speed`, 1 by default):** hi-speed swaps A0 and A3.
+
+  | | Compatibility | Hi-speed |
+  |---|---|---|
+  | Data, low and high byte | 0, 8 | 0, 1 |
+  | Registers 1, 3, 5, 7 | 1, 3, 5, 7 | 8, A, C, E |
+  | Registers 2, 4, 6 | 2, 4, 6 | 2, 4, 6 |
+  | Alternate status | E | 7 |
+
+- **High byte:** reads and writes have a latch each. A write needs the high
+  byte first, so a word OUT in hi-speed mode writes wrong data, as on the card.
+- **ROM, SW2:** `bios_addr`, `rom_enabled`, `rom_writes_enabled`, and `eeprom`
+  (0 = 28C64, 8 KB; 1 = 28C256, 32 KB). It takes the EEPROM's protect commands,
+  so XTIDECFG can flash it. What was flashed is kept in
+  `nvr\xtide_rev4_<n>.nvr`, and used while `bios` names the same image; delete
+  it to go back. Writes are instant.
+- **IRQ, J5 (`irq`):** none by default; XUB doesn't use it.
+- **ROM images (`bios`):** `ide_xt_r4.bin` and `ide_xtp_r4.bin` (`xt_r4`,
+  `xtp_r4`) are 86Box's `ide_xt.bin` and `ide_xtp.bin` (XUB r631) set for
+  XTIDE rev 2: byte 52h is 08h instead of 06h, and the checksum fixed.
+  Make them that way; they aren't included. `xt`, `xt_plus` and
+  `xt_115` are for compatibility mode.
+- **Not modelled:** the drive address register, slot 8, J4.
+
