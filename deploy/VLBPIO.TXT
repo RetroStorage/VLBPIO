@@ -20,8 +20,8 @@ USAGE
 -----
 
   VLBPIO                     the interactive mode (below)
-  VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]
-             [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
+  VLBPIO pio [controller] [/P:n] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]
+             [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file] [/DETECT:chip]
   VLBPIO /? or -h            the options in short
 
   pio          The level, 0-5 ("PIO3" is accepted for 3).
@@ -63,8 +63,16 @@ USAGE
                and set only the drives' PIO mode. For cards set with
                jumpers.
 
-  /P:2         Set the secondary channel (170h) and its drives instead
-               of the primary. On six chips only: qdi (the QD6580),
+  /DETECT:chip The same as giving the controller's name, spelled as in
+               IDETEST: VLBPIO 4 /DETECT:opti is VLBPIO 4 opti. One chip
+               only. It also works without a level: the interactive mode
+               then looks for that chip alone. /DETECT:? shows the options.
+
+  /P:n         The channel to set, by IDETEST's drive numbers: 0 or 1 is
+               the primary (1F0h, the default), 2 or 3 the secondary
+               (170h). Both drives on the channel are set, whichever
+               number is given.
+               The secondary works on six chips only: qdi (the QD6580),
                umc, 2015pl, sis, lion3 and winbond (only with its register
                81h bit 1 set). On the 2015PL and the Lion3+ VLBPIO turns
                the second port on first, unless something else already

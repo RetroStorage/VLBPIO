@@ -13,7 +13,7 @@ USE
   dest       where to. Default C:\TEMP. The copy is deleted at the end
   note       free text for the log. Put it in quotes: "VLBPIO level 3"
   /LOG:file  adds one line to file
-  /NOVLB     doesn't look for a VL-bus IDE card
+  /NOVLB     doesn't look for a VL-bus IDE card or ask which one it is
   /Y         deletes a copy an earlier run left in dest without asking
   /?         this list
 
@@ -58,6 +58,17 @@ The Holtek HT-6560A and HT-6560B can't be read, and looking for one means
 setting its timing again. So QUAKECPY looks for them only after VLBPIO (or the
 VLB Edition BIOS) has set it.
 
+If no chip is found and the run is logged, it asks which card it is, from the
+list IDETEST uses: the cards set by jumpers, and the cards with no VL-bus chip.
+For a jumper card it then asks how the jumpers are set, with a drawing of each
+setting. Press the key of the one that matches, or Space to skip a question.
+For "PCI, ISA, or unknown" and "ISA IDE card" it guesses the bus and its clock
+from how the drive's status register answers: "ISA about 8.3 MHz, registers
+1280 ns". The clock can come out a few per cent low.
+The questions come before the copy, so they don't count in the time. There are
+none without /LOG or with /NOVLB: use /NOVLB in a batch file that has to run by
+itself.
+
 If the PC hangs while it looks for the card, use /NOVLB.
 
 Last the copy: files, folders, bytes, time and KB/s. The time includes writing
@@ -88,7 +99,9 @@ fields:
   15  int13_vector          what the INT 13h vector points at
   16  int13_handler         the handler DOS itself calls
   17  int13_rom             shadowed, not shadowed, or not ROM
-  18  controller            the VL-bus IDE chip, empty if none was found
+  18  controller            the VL-bus IDE chip, or the card you picked and its
+                            jumpers: "DTC 805, Configured for VLB <= 33 MHz,
+                            setting F". Empty if neither
   19  active_clk            the primary master's timing in bus clocks,
   20  recovery_clk          empty if the chip can't be read
   21  pio_level             0-5

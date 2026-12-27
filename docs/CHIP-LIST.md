@@ -16,9 +16,9 @@ One row per chip; the details for each are in its own section below.
 | [ADD2 DW729](#add2-dw729) | PIO-3 | Software | 6640 | 5523 | 0.36 | N/A † | Fails | – |
 | [Appian ADI/2](#appian-adi2) | PIO-4 | Software | 9106 | 10165 | 0.41 | +52% | Y | 2/8 |
 | [Atronics IDE-2015PL](#atronics-ide-2015pl) | PIO-4 | Software | 7480 | 7124 | 0.35 | +421% ‡ | N | 0/0 |
-| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N |  |
+| [Chaintech CT9000](#chaintech-ct9000) | PIO-3 | Jumper | 5694 | 5005 | 0.24 | +22% | N | 3/0 |
 | [CMD PCI0640B](#cmd-pci0640b) | PIO-4 | Software | 10021 | 9441 | 0.40 | +90% † | Y | 0/12 |
-| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N |  |
+| [DTC 805](#dtc-805) | PIO-2 | Jumper | 5754 | 5195 | 0.37 | +15% | N | 2/0 |
 | [GoldStar GM82C711](#goldstar-gm82c711) | PIO-2 | Jumper | 5169 | 4676 | 0.37 | +25% | N |  |
 | [GoldStar GM82C712](#goldstar-gm82c712) | PIO-2 | Jumper | 5082 | 4634 | 0.38 | +25% | N |  |
 | [Holtek HT6560A](#holtek-ht6560a) | PIO-4 | Both | 9213 | 8671 | 0.43 | +46% | Y | 0/0 |
@@ -41,13 +41,13 @@ One row per chip; the details for each are in its own section below.
 | [SIS 85C407](#sis-85c407) | PIO-2? | Software |  |  |  | ? | N |  |
 | [Tans TS8310](#tans-ts8310) | PIO-1? | Unknown |  |  |  | ? | N |  |
 | [Tans TS8310A](#tans-ts8310a) | PIO-1? | Unknown | 2293 | 2153 | 0.50 | +4% | N |  |
-| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N |  |
-| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N |  |
+| [UMC UM82C871F](#umc-um82c871f) | PIO-3 | Jumper | 5514 | 4841 | 0.38 | +26% | N | 8/0 |
+| [UMC UM85C418F](#umc-um85c418f) | PIO-2 | Jumper | 3787 | 3577 | 0.40 | +17% | N | 6/0 |
 | [UMC UM8672F](#umc-um8672f) | PIO-3 | Software | 6076 | 5556 | 0.34 | +32% | N | 2/11 |
 | [VIA VT82C496G](#via-vt82c496g) | MWDMA | Software |  |  |  | ? | Y |  |
 | [VIA VT83C461](#via-vt83c461) | PIO-4 | Software | 12951 | 10990 | 0.43 | +88% | +45% | 0/9 |
 | [Winbond W83759AF](#winbond-w83759af) | PIO-3 | Software | 5759 | 5297 | 0.37 | +49% | Fails | 11/0 |
-| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N |  |
+| [Winbond W83759F](#winbond-w83759f) | PIO-2 | Jumper | 3761 | 3371 | 0.42 | +25% | N | 3/0 |
 
 § Measured on OPTi 495sx MV008 Motherboard, fastest RAM, AMD 486DX4-133Mhz, 33 MHz VL bus
 
@@ -300,11 +300,12 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 
 ### Adaptec AIC-25PC10
 
-- **Earliest observed Fab date:** Not seen yet
-- **IDE ports:** Not seen yet
+- **Earliest observed Fab date:** Week 15 1995 (a CL-PD7232)
+- **IDE ports:** 1
 - **Fastest mode:** MWDMA-2
 - **IORDY:** Yes
 - **Config method:** Software
+- **Other names:** Cirrus Logic CL-PD7232 (on GSI's VESA Extender V1; it answers to the same ID and registers, not yet confirmed on a card)
 - **Notes:** The AIC-25PC10 seems to have additional functionality. Its DMA is on the IDE cable only: the driver sends READ/WRITE DMA, but the CPU still moves the data through the data port
 - **Detection:** the ADI/2 probe (`adi2`):
   - an ID of `38h` or higher at `0AD4h`, `34h` or `B4h` is reported as a 25PC10.
@@ -314,7 +315,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - DMA timing in registers `23h`/`24h` (drive 0) and `28h`/`29h` (drive 1);
   - bit 4 of registers 7/12 set for DMA.
 - **How VLBPIO sets it:** as the ADI/2.
-- **Multiword DMA:** on the IDE cable only: the drive and the chip run the DMA, and the CPU still moves the data through `1F0h`. This is how FLEXIDRV.SYS 2.14 does it (`c=m,a` for C:, `d=m,a` for D:). Not tried: no card has been seen.
+- **Multiword DMA:** on the IDE cable only: the drive and the chip run the DMA, and the CPU still moves the data through `1F0h`. This is how FLEXIDRV.SYS 2.14 does it (`c=m,a` for C:, `d=m,a` for D:). Not tried.
   - **The drive:** SET FEATURES `03h` with `20h` + the mode, the highest multiword DMA mode in IDENTIFY word 63.
   - **The chip:** the DMA read timing goes in register `23h` (drive 0) or `28h` (drive 1), and the write timing in `24h` or `29h`: active clocks in bits 7–4, recovery in bits 3–0, from the table below. Then set bit 4 of register 7 (drive 0) or 12 (drive 1). The registers are reached as the ADI/2's, and the command timing (register 2) stays as it is.
   - **Each transfer:** READ DMA (`C8h`) or WRITE DMA (`CAh`); then, for each sector, wait for DRQ in the alternate status and move 512 bytes through `1F0h` with `insw`/`insd` (or `outsw`/`outsd`), as in PIO. For writes the driver also waits for alternate-status bit 0 before DRQ, which the 25PC10 probably sets (a plain drive would make it time out).
@@ -457,17 +458,20 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Detection:** none.
 - **Config Jumpers:**
   - JP2 is the VL-bus speed: pins 1&2 for 33 MHz or slower, 2&3 for 40 or 50 MHz (the manual says CPU speed).
-  - JP5 is IOCHRDY: pins 1&2 enabled, 2&3 disabled.
-  - IDETEST asks for the bus jumpers first (0: IORDY on, bus 33 MHz or slower; 1: IORDY off, 33 MHz or slower; 2: IORDY on, 40/50 MHz; 3: IORDY off, 40/50 MHz), then the speed, 3 (fastest) to 0, logged as "Mode 3 (240ns)" and so on.
+  - JP3 and JP4 set the mode (the table below).
+  - JP6 is IOCHRDY: pins 1&2 enabled, 2&3 disabled.
+  - JP1 is the IDE port: pins 1&2 disabled, 2&3 enabled. JP5 is the IRQ: pins 1&2 enabled, 2&3 disabled.
+  - **Another card layout** (seen in a photo only, not tested) numbers them differently, and its bus-speed jumper is the other way round: JP1 is IOCHRDY (pins 1&2 disabled, 2&3 enabled), JP2 the bus speed (1&2 for 50 MHz, 2&3 for 33 MHz), and JP13 (MD1) and JP14 (MD0) the mode. Which pins give which mode isn't known. IDETEST and HardTime draw the first layout only.
+  - JP2, JP3 and JP4 are one block of 3-pin jumpers lying flat; JP6 lies flat apart from them. IDETEST and HardTime draw them that way: first the block (modes 0-3 are keys 0-3 with JP2 at 33 MHz, 4-7 at 50 MHz), then JP6 (0: IORDY on, 1: off). The mode is logged with its time, "Mode 3 (240ns)".
 
-| Mode (label) | JP3 | JP4 | 16-bit word, ns | Bus clocks |
-|---|---|---|---|---|
-| 3, 240 ns (fastest) | 1&2 | 1&2 | 442 | 15 |
-| 2, 383 ns | 1&2 | 2&3 | ~610 | ~20 |
-| 1, 500 ns | 2&3 | 1&2 | 743 | 25 |
-| 0, 600 ns (slowest) | 2&3 | 2&3 | 832 | 28 |
+| Mode (label) | JP3 | JP4 | Cycle | 16-bit read | 32-bit read |
+|---|---|---|---|---|---|
+| 3, 240 ns (fastest) | 1&2 | 1&2 | 9 clk | 12 clk | 21 clk |
+| 2, 383 ns | 1&2 | 2&3 | 13 clk * | | |
+| 1, 500 ns | 2&3 | 1&2 | 19 clk * | | |
+| 0, 600 ns (slowest) | 2&3 | 2&3 | 22 clk | 25 clk | 47 clk |
 
-- **Timing per mode:** bus jumper at 33 MHz or slower, an InnoDisk iCF4000: modes 3 and 1 with IORDY on, mode 0 with IORDY off. Mode 2 wasn't run: its figure is worked out from its label, on the line between modes 3 and 1 (about 1.16 ns of read time per ns of label).
+- **Timing per mode:** in VL-bus clocks (30 ns at 33 MHz), bus jumper at 33 MHz or slower, IORDY off, with a Transcend CF card. Modes 3 and 0 are measured and fit the plain Winbond W83759's cycles for the same labels exactly; the rows with a * are that chip's, not timed here.
 - **Notes:** A combo IDE and VGA card: with it fitted, its VGA replaces the test PC's usual video card (video BIOS "'IBM VGA Compatible", 32 KB at `C000h`). The internet has references to a ct9000.zip driver that hasn't been found yet. A BIOS was found on a card with a CT9000, but it had no code specific to the CT9000 chip
 ### CMD PCI0640B
 
@@ -545,6 +549,8 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **The card's list:** it has 1–C and F (all four on pins 1–2); it leaves out 0 (all on pins 2–3, run once), D and E. 0 is estimated one step below 1; D and E are estimated a third and two thirds of the way from C to F (the cycle in equal steps, so neither is faster than F), to be replaced by measurements. Their clock counts aren't whole numbers, so the card's real values are probably C's or F's. The list gives no 50 MHz speed for 1–4. Listed speeds are its MB/s × 1000; "(est.)" marks a speed worked out here from the cycle time
 - **Jumpers, cycle times:** each listed speed is one 16-bit word per data-port cycle, rounded to 0.1 MB/s, so cycle = 2 bytes ÷ speed. Every listed speed fits a whole number of bus clocks. For 1–C, one step per setting: at 33 MHz (30 ns) the cycle is 21 − n clocks; at 50 MHz (20 ns) it is 2 × (20 − n), two clocks per step. F doesn't follow that: it is 8 clocks at 33 MHz and 14 at 50, where the steps would give 6 and 10. The only listed speed off by more than rounding is F at 50 MHz: 14 clocks gives 7100, not 7200. "Drive needs" is the slowest PIO mode whose minimum cycle (PIO 0 600 ns, PIO 1 383 ns, PIO 2 240 ns, PIO 3 180 ns) is no longer than the setting's cycle. With W5 in its 50 MHz position on a 33 MHz bus, the card still counts the 50 MHz column's clocks, which are 30 ns long there, so every setting is slower than at 33 MHz: the "W5 on, 33 MHz bus" column gives those clock counts at 30 ns, an estimate
 - **Detection:** none.
+- **Measured:** settings 7 and 0 take one clock more than the 33 MHz cycle above for a 16-bit word, and a 32-bit read is two cycles plus 2 clocks. F reads a clock slower than that (10 clocks a word, 21 for 32-bit; writes 9 and 19), so its cycle is nearer 9 clocks than 8. The clock counts are the same on a 25 MHz bus.
+- **Registers:** the chip leaves the drive's registers on the ISA bus; only the data port is on the VL bus.
 - **Notes:** Only one card is known to use the chip; IDETEST's `/CSV` list uses the setting numbers above
 
 - **Other names:** DTC 2278VL, jumpers W1–W5
@@ -557,20 +563,20 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Config method:** Jumper
 - **Other names:** CompassLab CL3202 (GS_DOS.SYS's device name is `CL32_DOS`). Not a PC Chips 82C711
 - **Detection:** none.
-- **Config Jumpers:** IDETEST draws JP2–JP4 for each setting and logs the setting number.
+- **Config Jumpers:** On the card JP4 is on top, JP3 below it and JP2 at the bottom. IDETEST draws them that way for each setting and logs the setting number.
 
-| Setting | JP2 | JP3 | JP4 | 16-bit word, ns | Bus clocks |
-|---|---|---|---|---|---|
-| 7 (slowest) | 1&2 | 1&2 | 1&2 | 740 (measured) | 25 |
-| 6 | 1&2 | 1&2 | 2&3 | ~710 | ~24 |
-| 5 | 1&2 | 2&3 | 1&2 | ~680 | ~23 |
-| 4 | 1&2 | 2&3 | 2&3 | ~650 | ~22 |
-| 3 | 2&3 | 1&2 | 1&2 | ~620 | ~21 |
-| 2 | 2&3 | 1&2 | 2&3 | ~595 | ~20 |
-| 1 | 2&3 | 2&3 | 1&2 | ~565 | ~19 |
-| 0 (fastest) | 2&3 | 2&3 | 2&3 | 534 (measured) | 18 |
+| Setting | JP2 | JP3 | JP4 | 16-bit word, clk | 16-bit word, ns at 33 MHz | 32-bit read, clk |
+|---|---|---|---|---|---|---|
+| 7 (slowest) | 1&2 | 1&2 | 1&2 | ~20 | ~600 | ~39 |
+| 6 | 1&2 | 1&2 | 2&3 | ~19 | ~570 | ~37 |
+| 5 | 1&2 | 2&3 | 1&2 | ~18 | ~540 | ~35 |
+| 4 | 1&2 | 2&3 | 2&3 | 17 | 510 | 33 |
+| 3 | 2&3 | 1&2 | 1&2 | 16 | 480 | 31 |
+| 2 | 2&3 | 1&2 | 2&3 | ~15 | ~450 | ~29 |
+| 1 | 2&3 | 2&3 | 1&2 | ~14 | ~420 | ~27 |
+| 0 (fastest) | 2&3 | 2&3 | 2&3 | 13 | 390 | 25 |
 
-- **Timing per setting:** only settings 0 and 7 were measured (IDETEST, 33.3 MHz bus, 30 ns a clock): a 16-bit data-port read took 534 and 740 ns, and a status-register read 725 and 934 ns. Both grew by about 207 ns over the 7 steps, so each setting adds about one bus clock; settings 1–6 above are worked out from that. These are whole read times as the CPU sees them, so the IDE cycle itself is shorter by an overhead that isn't known. IDETEST estimated PIO 2 at setting 0 and PIO 1 at setting 7.
+- **Timing per setting:** each setting adds one bus clock to a 16-bit word and two to a 32-bit read. Settings 0, 3 and 4 were measured (33.3 MHz bus, the loop's own time taken out; 4 on a GM82C712, which times the same); the others (~) follow from them. Setting 7 was measured another way, 7 clocks a word slower than 0. A 32-bit write takes 2 clocks less than a 32-bit read. The chip answers the drive's registers on the VL bus too, at the jumpered speed.
 
 ### GoldStar GM82C712
 
@@ -959,8 +965,8 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Other names:** Driver banner says "VL/PCI-IDE"; the PCI check is unused
 - **Detection:** probe run 10 of 16.
   - **Unlock:** with interrupts off and nothing in between, read `1F3h`, then `1F2h` four times.
-  - **Match:** write `F3h` to `1F2h`; it reads back `D3h` (bit 5 reads clear). `1F2h` is put back.
-  - The `F3h` is a handshake, not a setting: the drivers go on to write the setting bytes. When the timing is known (VLBPIO's byte, or the VLB Edition's from POST), the probe finishes that sequence with it, since a bare probe left the chip slower.
+  - **Match:** write `F3h` to `1F2h`; it reads back `D3h` (bit 5 reads clear), and `FFh` on the next read, on both chips. `1F2h` is put back.
+  - The `F3h` is a handshake, not a setting: the drivers go on to write the setting bytes. When the timing is known (VLBPIO's byte, or the VLB Edition's from POST), the probe finishes that sequence with it, since a bare probe left the chip slower. When it isn't known, the probe reads `1F7h` to end the sequence before `1F2h` is put back: the next byte written to `1F2h` could otherwise be taken as byte 1, the wait states. Run this way on both chips from power-on, the probe left the speed as it was. It hasn't been tried on a chip that another program set faster.
 - **Timing registers:** written only, through `1F2h` after the unlock and the `F3h` handshake, with reads of `1F2h` between the bytes:
 
 | Byte | Bits | Meaning |
@@ -974,8 +980,9 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 | 4 | | What `1F2h` reads, written back |
 
 - A wait state is 2 clocks a cycle, from about 8 clocks at wait state 0 (32-bit reads), at 25 and 33.3 MHz alike. The 83C611 adds 4 clocks to a 32-bit read, the 83C601 about 2.
+- **At power-on** both chips run at the 83C611's wait state 7: 832 ns a word, 1,480 ns a dword and about 2,670 KB/s at 33.3 MHz. The 83C601 gets 2 clocks a dword faster once wait state 7 is written to it.
 - **Prefetch:** the bit changes nothing on this chip, and every setting works with it on.
-- **Readback:** the timing can't be read. IDETEST shows the byte VLBPIO left, or the VLB Edition's. The chip does answer the `1F2h` reads between the bytes of the sequence (the third byte is built from one of them); `IDETEST /PROBE /V` and `VLBPIO /V` log every one, to look for a difference between the 83C601 and the 83C611.
+- **Readback:** the timing can't be read: byte 1 read `FFh` right after `71h` was written, on both chips. IDETEST shows the byte VLBPIO left, or the VLB Edition's. The other bytes do read back, and each `1F2h` read after the first shows the next byte's register. In one run on each chip, byte 2 kept a low digit of its own, 1 on the 83C601 and 3 on the 83C611, and byte 3 was `00h` and `0Ch` before it was set. Whether that marks the chip, or a strap on the card, isn't known. `VLBPIO /V` logs every read.
 - **How VLBPIO sets it:**
   - Byte 1: `70h` + n, the secondary at 7 and the primary at 7, 4, 3, 2, 1, 0 for levels 0–5: an even spread, not a calculation.
   - Byte 3: what `1F2h` reads, with bit 1 set when a drive lists PIO 3; bit 5 with `/PF:ON` (cleared with `/PF:OFF`), bit 4 with `/PW:ON` (cleared with `/PW:OFF`). Without them the bits stay as the chip reads.
@@ -1050,7 +1057,7 @@ JPC, the active time (ACT = JPC + 3 clocks):
 | E | 1–2 | 1–2 | 1–2 | 2–3 | 17 | 680 | 510 | 425 | 340 |
 | F | 1–2 | 1–2 | 1–2 | 1–2 | 18 | 720 | 540 | 450 | 360 |
 
-JPR, the recovery time (REC = JPR + 4 clocks):
+JPR, the recovery time (REC = JPR + 4 clocks), as the card's chart has it:
 
 | Hex | JPR3 | JPR2 | JPR1 | JPR0 | REC (clocks) | 25 MHz (ns) | 33 MHz (ns) | 40 MHz (ns) | 50 MHz (ns) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1071,8 +1078,9 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 | E | 1–2 | 1–2 | 1–2 | 2–3 | 18 | 720 | 540 | 450 | 360 |
 | F | 1–2 | 1–2 | 1–2 | 1–2 | 19 | 760 | 570 | 475 | 380 |
 
-- **Jumpers, the tables:** the clock counts are from a chart on the card; the tables give them at 25 MHz (40 ns per clock), 33 MHz (30 ns), 40 MHz (25 ns) and 50 MHz (20 ns). On Douglar's board each 16-bit word took about 200 ns more than the cycle.
-- **Jumpers, the timing:** JPC is the read/write strobe's active time, not VL-bus wait states: the card's own list of settings by drive type picks values that come out at nearly the same time on a 33 and a 50 MHz bus (120 ns for its fastest drives: JPC 1 at 33 MHz, 3 at 50 MHz), which is what a timing set to meet the drive's limits looks like. Setting JPC0 alone should change the data-port time by one bus clock, JPC3 alone by eight; Douglar's jumper runs fit the chart at F/F, F/0 and 3/3
+- **JPR2 and JPR3 look swapped in the chart:** on Douglar's card JPR2 alone (setting 4) takes 12 clocks of recovery, not 8, and setting 7 takes 15, not 11. So JPR2 counts as 8, and JPR3 probably as 4: settings 4-7 would be the chart's 8-B, and 8-B its 4-7. Settings 8-B haven't been timed.
+- **Jumpers, the tables:** the clock counts are from a chart on the card; the tables give them at 25 MHz (40 ns per clock), 33 MHz (30 ns), 40 MHz (25 ns) and 50 MHz (20 ns). A 16-bit word takes the cycle plus 5 clocks, a 32-bit read two cycles plus 8, a 32-bit write two plus 6.
+- **Jumpers, the timing:** JPC is the read/write strobe's active time, not VL-bus wait states: the card's own list of settings by drive type picks values that come out at nearly the same time on a 33 and a 50 MHz bus (120 ns for its fastest drives: JPC 1 at 33 MHz, 3 at 50 MHz), which is what a timing set to meet the drive's limits looks like. Setting JPC0 alone should change the data-port time by one bus clock, JPC3 alone by eight; Douglar's runs fit the chart at F/F, F/0, 3/3 and 0/0
 - **Detection:** none: no chip registers.
 
 ### UMC UM85C418F
@@ -1094,7 +1102,8 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 | 7 (slowest) | Open | Closed | Closed | 18 | 37 | 19 | 540 | 1110 | 1802 |
 | 7 (slowest) | Closed | Closed | Closed | 18 | 37 | 19 | 540 | 1110 | 1802 |
 
-- **Jumpers, the pattern:** recovery (cycle − active) is a fixed 4T when exactly one of JP1/2 and JP1/3 is closed. With both open it equals the active time, so the cycle is twice the active time. With both closed the card falls back to 18T / 37T whatever JP1/1 is set to. Closing JP1/1 shortens the active time by 4–5T (9T → 5T, 15T → 10T, 15T → 10T). Rank 1 (5T / 9T) matches "Best speed: AT:5 RT:9" above, so there RT is the whole cycle, not the recovery time. The logged read of 2676 KB/s is above the default setting's 2222 KB/s ceiling, so if T is the 33 MHz bus clock, that card was not on the default setting (all open). Not tested on a card
+- **Jumpers, the pattern:** recovery (cycle − active) is a fixed 4T when exactly one of JP1/2 and JP1/3 is closed. With both open it equals the active time, so the cycle is twice the active time. With both closed the card falls back to 18T / 37T whatever JP1/1 is set to. Closing JP1/1 shortens the active time by 4–5T (9T → 5T, 15T → 10T, 15T → 10T). Rank 1 (5T / 9T) matches the card's "Best speed: AT:5 RT:9", so there RT is the whole cycle, not the recovery time.
+- **Measured:** ranks 1, 3 and 6 at 33 MHz. T is the VL-bus clock: a 16-bit word takes the cycle plus 4 clocks, a 32-bit read two cycles plus 6, a 32-bit write two plus 4
 - **Notes:** Combo IDE & VGA controller. Stability issues at fastest speeds
 - **Timing registers:** register `D1h` through index `108h` / data `109h`, one value for both drives (from the driver; meaning not decoded). Write only.
 - **Detection:** none. With the unlock `5Ah` to `108h`, port `109h` returned whatever byte was last on the bus, so the chip doesn't answer reads there; its driver only ever writes. VLBPIO sets only the drive (`DRIVE`)
@@ -1268,16 +1277,16 @@ JPR, the recovery time (REC = JPR + 4 clocks):
 - **IDE ports:** 2
 - **Fastest mode:** PIO-2
 - **Config method:** Jumper
-- **Config Jumpers:** JP4 (2-pin, away from JP1) closed for IOCHRDY. JP1-3, JP1-4 and JP1-5 are three upright 3-pin jumpers in a row. JP1-3 is the bus speed (the SP1 strap): pins 1&2 for 50 MHz, 2&3 for 33 MHz. JP1-4 and JP1-5 are the cycle time. IDETEST and HardTime ask for JP4 (0: IORDY on, 1: off), then for the row: 0-3 with JP1-3 at 33 MHz, 4-7 at 50 MHz, each from 600 ns down to 240 ns.
+- **Config Jumpers:** JP4 (an upright 2-pin jumper, away from JP1) closed for IOCHRDY. JP1-3, JP1-4 and JP1-5 are three upright 3-pin jumpers in a row. JP1-3 is the bus speed (the SP1 strap): pins 1&2 for 50 MHz, 2&3 for 33 MHz. JP1-4 and JP1-5 are the cycle time. IDETEST and HardTime ask for JP4 (0: IORDY on, 1: off), then for the row: 0-3 with JP1-3 at 33 MHz, 4-7 at 50 MHz, each from 600 ns down to 240 ns.
 
-| Cycle (label) | JP1-4 | JP1-5 | JP1-3 on 50 MHz | JP1-3 on 33 MHz |
+| Cycle (label) | JP1-4 | JP1-5 | JP1-3 on 33 MHz | JP1-3 on 50 MHz |
 |---|---|---|---|---|
-| 600 ns (slowest) | 1&2 | 1&2 | 1,133 ns / 38 clk | 1,133 ns / 38 clk |
-| 500 ns | 2&3 | 1&2 | 1,012 ns / 34 clk | not run |
-| 400 ns | 1&2 | 2&3 | 805 ns / 27 clk | not run |
-| 240 ns (fastest) | 2&3 | 2&3 | 681 ns / 23 clk | 1,133 ns / 38 clk |
+| 600 ns (slowest) | 1&2 | 1&2 | 22 clk * | 31 clk |
+| 500 ns | 2&3 | 1&2 | 19 clk * | 27 clk * |
+| 400 ns | 1&2 | 2&3 | 13 clk * | 19 clk * |
+| 240 ns (fastest) | 2&3 | 2&3 | 9 clk | 13 clk |
 
-- **Timing per setting:** all measured with JP1-3 at 50 MHz, two at 33 MHz. With JP1-3 at 33 MHz the card ran at its slowest whatever the cycle jumpers said, so that position seems to be the reverse of its label.
+- **Timing per setting:** cycles in VL-bus clocks, from the W83759A data sheet's table for the plain W83759. The three without a * are confirmed on a card at 33 MHz: a 16-bit read takes 12 clocks (9), 18 (13) and 33 (31), a 32-bit read 21, 31 and 64. JP1-3 works as labelled: its 33 MHz position is the faster one.
 - **Notes:** Linux pata_legacy (5.10; current mainline no longer has the VL-bus chip code) lists the plain W83759 with the jumper-only chips (GoldStar, PIC, UM82C871F, PDC20230B)
 - **Detection:** none.
   - No config registers: on Douglar's card nothing answers at any Winbond port, nor at Linux's ports `130h`/`1B0h`. No software interface found.

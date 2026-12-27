@@ -8,6 +8,7 @@
  * HARDTIME - time a VL-bus IDE card's data port at every setting it has.
  *
  *   HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text] [/RESTART[:n]]
+ *            [/XTIDE[:n]]
  *
  *   file.csv    the results, one row per setting, prefetch state and
  *               transfer width; appended to (the header goes into a new file)
@@ -21,6 +22,8 @@
  *   /RESTART    ignore an interrupted run and start from the first setting
  *   /RESTART:n  ignore an interrupted run and start from run n (the CSV's
  *               run column); the CSV is still appended to
+ *   /XTIDE:n    time the 8-bit XT-IDE card at port n, hex (default 300),
+ *               instead of the primary channel: one run, 8 bits, on any CPU
  *
  * When no chip is found, it asks which card it is and, for a jumper card,
  * how its jumpers are set, with IDETEST's questions (common/jumpers.c);
@@ -90,6 +93,16 @@ void ht_outsw(void far *b, unsigned port, unsigned n);
 void ht_outsd(void far *b, unsigned port, unsigned n);
 #pragma aux ht_outsd = "push ds" "push es" "pop ds" "cld" 0xF3 0x66 0x6F "pop ds" parm [es si] [dx] [cx] modify [si cx];
 
+/* The channel under test: the primary, or an XT-IDE card (/XTIDE). RG(HB, n)
+ * is the port of its ATA register n. */
+#define HB (CHN->base)
+#define HC (CHN->ctl)
+
+/* One sector through the data port hb; on an XT-IDE card two bytes a word.
+ * In line, and with the port in a local: they run inside the timed part. */
+#define ht_in16(b)  if (xt_base) xt_in16((b), 256);  else ht_insw((b), hb, 256)
+#define ht_out16(b) if (xt_base) xt_out16((b), 256); else ht_outsw((b), hb, 256)
+
 /* ------------------------------------------------------------------ */
 /* Timer: channel 0 in mode 2 counts down by 1 per 1/1193182 s         */
 /* ------------------------------------------------------------------ */
@@ -146,14 +159,14 @@ static void test_regs(unsigned long lba)
 static int cmd_gon(unsigned char cmd, unsigned char count)
 {
     int st;
-    OUT(0x1F6, t_dh);
-    delay400(0x3F6);
-    if (wait_bsy(0x3F6, 18) < 0) return -1;
-    OUT(0x1F2, count); OUT(0x1F3, t_s); OUT(0x1F4, t_clo); OUT(0x1F5, t_chi);
-    OUT(0x1F7, cmd);
-    delay400(0x3F6);
-    st = wait_drq(0x3F6, 36);
-    if (st < 0 || (st & 0x01) || !(st & 0x08)) { (void)IN(0x1F7); return -1; }
+    OUT(RG(HB, 6), t_dh);
+    delay400(HC);
+    if (wait_bsy(HC, 18) < 0) return -1;
+    OUT(RG(HB, 2), count); OUT(RG(HB, 3), t_s); OUT(RG(HB, 4), t_clo); OUT(RG(HB, 5), t_chi);
+    OUT(RG(HB, 7), cmd);
+    delay400(HC);
+    st = wait_drq(HC, 36);
+    if (st < 0 || (st & 0x01) || !(st & 0x08)) { (void)IN(RG(HB, 7)); return -1; }
     return 0;
 }
 static int cmd_go(unsigned char cmd) { return cmd_gon(cmd, 1); }
@@ -164,9 +177,9 @@ static int cmd_go(unsigned char cmd) { return cmd_gon(cmd, 1); }
 static unsigned drain(int wr)
 {
     unsigned n = 0;
-    delay400(0x3F6);
-    while ((IN(0x3F6) & 0x88) == 0x08 && n < 512) {
-        if (wr) outpw(0x1F0, 0); else (void)INW(0x1F0);
+    delay400(HC);
+    while ((IN(HC) & 0x88) == 0x08 && n < 512) {
+        if (wr) xt_outw(HB, 0); else (void)xt_inw(HB);
         n++;
     }
     return n;
@@ -184,18 +197,18 @@ static unsigned words_differ(const unsigned char *a, const unsigned char *b)
  * that differed from the reference; *left: the most words left over. */
 static unsigned t_read(int dw, unsigned *bad, unsigned *left)
 {
-    unsigned k, best = 0xFFFF, c0, c1, n;
+    unsigned k, best = 0xFFFF, c0, c1, n, hb = HB;
     *bad = 0; *left = 0;
     for (k = 0; k < TRIES; k++) {
         if (cmd_go(0x20)) return 0;
         CLI();
         c0 = pit_count();
-        if (dw) rep_insd((void far *)rbuf, 0x1F0, 128); else ht_insw((void far *)rbuf, 0x1F0, 256);
+        if (dw) rep_insd((void far *)rbuf, hb, 128); else ht_in16((void far *)rbuf);
         c1 = pit_count();
         STI();
         n = drain(0);
         if (n > *left) *left = n;
-        (void)IN(0x1F7);
+        (void)IN(RG(HB, 7));
         if ((unsigned)(c0 - c1) < best) best = (unsigned)(c0 - c1);
         n = words_differ(rbuf, ref);
         if (n > *bad) *bad = n;
@@ -207,20 +220,20 @@ static unsigned t_read(int dw, unsigned *bad, unsigned *left)
  * 0 if a command failed. *left: the most words the drive still wanted. */
 static unsigned t_write(int dw, unsigned *left)
 {
-    unsigned k, best = 0xFFFF, c0, c1, n;
+    unsigned k, best = 0xFFFF, c0, c1, n, hb = HB;
     int st;
     *left = 0;
     for (k = 0; k < TRIES; k++) {
         if (cmd_go(0xE8)) return 0;
         CLI();
         c0 = pit_count();
-        if (dw) ht_outsd((void far *)wbuf, 0x1F0, 128); else ht_outsw((void far *)wbuf, 0x1F0, 256);
+        if (dw) ht_outsd((void far *)wbuf, hb, 128); else ht_out16((void far *)wbuf);
         c1 = pit_count();
         STI();
         n = drain(1);
         if (n > *left) *left = n;
-        st = wait_bsy(0x3F6, 18);
-        (void)IN(0x1F7);
+        st = wait_bsy(HC, 18);
+        (void)IN(RG(HB, 7));
         if (st < 0 || (st & 0x01)) return 0;
         if ((unsigned)(c0 - c1) < best) best = (unsigned)(c0 - c1);
     }
@@ -245,33 +258,33 @@ static int m_st = 0;                    /* m_read: the status it stopped on, -1 
 static char m_why[48] = "not checked: no reference block";
 static unsigned m_read(int dw, unsigned char __far *dst, unsigned long *cnt)
 {
-    unsigned i, c0, c1;
+    unsigned i, c0, c1, hb = HB;
     unsigned long keep = t_lba;
     int st;
     *cnt = 0;
     test_regs(m_lba);
     st = cmd_gon(0x20, MSEC);
     test_regs(keep);
-    if (st) { m_st = IN(0x1F7); return 0; }
+    if (st) { m_st = IN(RG(HB, 7)); return 0; }
     for (i = 0; i < MSEC; i++) {
         if (i) {
             c0 = pit_count();
-            delay400(0x3F6);                            /* the drive sets BSY after the last word */
-            st = wait_drq(0x3F6, 36);
+            delay400(HC);                            /* the drive sets BSY after the last word */
+            st = wait_drq(HC, 36);
             c1 = pit_count();
             *cnt += (unsigned)(c0 - c1);
             if (st < 0 || (st & 0x01) || !(st & 0x08)) { m_st = st; break; }
         }
         CLI();
         c0 = pit_count();
-        if (dw) rep_insd((void far *)(dst + i * 512), 0x1F0, 128);
-        else ht_insw((void far *)(dst + i * 512), 0x1F0, 256);
+        if (dw) rep_insd((void far *)(dst + i * 512), hb, 128);
+        else ht_in16((void far *)(dst + i * 512));
         c1 = pit_count();
         STI();
         *cnt += (unsigned)(c0 - c1);
     }
     (void)drain(0);
-    (void)IN(0x1F7);
+    (void)IN(RG(HB, 7));
     return i;
 }
 
@@ -292,10 +305,11 @@ static unsigned m_differ(const unsigned char __far *a, unsigned *secs)
 /* READ BUFFER into rbuf, 16-bit. 0 = read, -1 = refused. */
 static int read_buffer(void)
 {
+    unsigned hb = HB;
     if (cmd_go(0xE4)) return -1;
-    ht_insw((void far *)rbuf, 0x1F0, 256);
+    ht_in16((void far *)rbuf);
     (void)drain(0);
-    (void)IN(0x1F7);
+    (void)IN(RG(HB, 7));
     return 0;
 }
 
@@ -305,7 +319,7 @@ static int read_buffer(void)
 static int id_check(void)
 {
     int w, n = 0;
-    if (identify(PRI, 0) != 1) return -1;
+    if (identify(CHN, 0) != 1) return -1;
     for (w = 0; w < 256; w++) if (!id_volatile(w) && id[w] != dr[0].id[w]) n++;
     return n;
 }
@@ -366,7 +380,7 @@ static void nth_setting(int k, struct setting *s)
             static const char *sn[3] = { "Normal", "Medium", "Fast" };
             sprintf(s->text, "%s", sn[s->code]);
         } else sprintf(s->text, "code %d", s->code);
-    } else strcpy(s->text, "as found");
+    } else strcpy(s->text, xt_base ? xt_modename() : "as found");
 }
 
 static int count_settings(void)
@@ -470,7 +484,9 @@ static int csv_rows(int k, const struct setting *s, int pf, const struct result 
         fprintf(f, "%s,", build_id());
         csv_text(f, g_ctlname); fputc(',', f);
         csv_text(f, g_model); fputc(',', f);
-        fprintf(f, "%s,%lu,%u.%u,", g_hash, t_lba, bus10 / 10, bus10 % 10);
+        fprintf(f, "%s,%lu,", g_hash, t_lba);
+        if (bus10) fprintf(f, "%u.%u", bus10 / 10, bus10 % 10);        /* empty: an XT-IDE card on a CPU before the 386 */
+        fputc(',', f);
         csv_text(f, si_cpu);
         fprintf(f, ",%d,%d,", k + 1, nrun);
         csv_text(f, s->text); fputc(',', f);
@@ -582,6 +598,8 @@ static int beyond_hang(int k)
 /* ------------------------------------------------------------------ */
 /* One combination                                                      */
 /* ------------------------------------------------------------------ */
+#define BITS(w) (xt_base ? 8 : (w) ? 32 : 16)            /* the CSV's bits column */
+#define NTR(w)  (xt_base ? 512 : (w) ? 128 : 256)        /* transfers in a sector */
 static double ns_per(unsigned counts, unsigned n) { return counts * 1e9 / PIT_HZ / n; }
 
 /* Which 32-bit transfers work, checked once at the slowest setting for
@@ -611,7 +629,7 @@ static void probe32(void)
     ok32r[0] = ok32r[1] = ok32w[0] = ok32w[1] = 0;
     no32why[0] = no32why[1] = 0;
     if (!use32) return;
-    OUT(0x3F6, 0x0A);
+    OUT(HC, 0x0A);
     for (p = 0; p < npf; p++) {
         no32why[p] = no32_rule(npf == 2 ? p : -1);
         if (no32why[p]) continue;
@@ -626,7 +644,7 @@ static void probe32(void)
         }
     }
     set_safe();
-    OUT(0x3F6, 0x08);
+    OUT(HC, 0x08);
 }
 
 /* Rows per combination: 16-bit, and 32-bit if either direction works. */
@@ -642,13 +660,13 @@ static void one(int k, const struct setting *s, int pf, struct result *res, int 
     unsigned t, bad, left;
     *nres = 0; err[0] = 0;
     for (w = 0; w < 2; w++) {
-        res[w].bits = w ? 32 : 16;
+        res[w].bits = BITS(w);
         res[w].rns = res[w].wns = res[w].mkbs = 0;
         res[w].rchk[0] = res[w].wchk[0] = res[w].mchk[0] = 0;
     }
     *nres = nwidths(pf);
 
-    OUT(0x3F6, 0x0A);                                   /* nIEN: no IRQs while we poll */
+    OUT(HC, 0x0A);                                   /* nIEN: no IRQs while we poll */
     cur_byte = 0;
     if (!set_chip(s, pf)) { strcpy(err, "the chip didn't take the setting"); goto done; }
     cur_byte = g_vpbyte;
@@ -663,7 +681,7 @@ static void one(int k, const struct setting *s, int pf, struct result *res, int 
         t = t_read(w, &bad, &left);
         if (!t) strcpy(r->rchk, "FAILED: READ SECTORS");
         else {
-            r->rns = ns_per(t, w ? 128 : 256);
+            r->rns = ns_per(t, NTR(w));
             if (w && left >= 64) { strcpy(r->rchk, "16 bits per transfer"); r->rns = 0; }
             else if (bad) sprintf(r->rchk, "BAD %u words", bad);
             else strcpy(r->rchk, "OK");
@@ -697,7 +715,7 @@ static void one(int k, const struct setting *s, int pf, struct result *res, int 
         t = t_write(w, &left);
         set_safe();
         if (!t) { strcpy(r->wchk, "FAILED: WRITE BUFFER"); continue; }
-        r->wns = ns_per(t, w ? 128 : 256);
+        r->wns = ns_per(t, NTR(w));
         if (w && left >= 64) { strcpy(r->wchk, "16 bits per transfer"); r->wns = 0; continue; }
         if (read_buffer()) { strcpy(r->wchk, "not checked: READ BUFFER refused"); continue; }
         bad = words_differ(rbuf, wbuf);
@@ -706,7 +724,7 @@ static void one(int k, const struct setting *s, int pf, struct result *res, int 
     }
 done:
     set_safe();
-    OUT(0x3F6, 0x08);                                   /* IRQs back on */
+    OUT(HC, 0x08);                                   /* IRQs back on */
 }
 
 static void show(int k, const struct setting *s, int pf, const struct result *res, int nres, const char *err)
@@ -739,7 +757,7 @@ static unsigned long pick_sector(char *why)
     unsigned long size = drv_size(), first = 0xFFFFFFFFUL, end = 0, st, ln;
     int i, any = 0;
     memcpy(id, dr[0].id, sizeof id);                    /* read_sector's geometry */
-    if (!read_sector(PRI, 0, 0UL, (dr[0].id[49] & 0x0200) != 0)) { strcpy(why, "sector 0 couldn't be read"); return 0; }
+    if (!read_sector(CHN, 0, 0UL, (dr[0].id[49] & 0x0200) != 0)) { strcpy(why, "sector 0 couldn't be read"); return 0; }
     if (sec[510] == 0x55 && sec[511] == 0xAA)
         for (i = 0; i < 4; i++) {
             const unsigned char *p = sec + 446 + 16 * i;
@@ -761,16 +779,21 @@ static unsigned long pick_sector(char *why)
 static void usage(void)
 {
     printf("HARDTIME %s: a VL-bus IDE card's data-port timing at every setting\n\n"
-           "  HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text] [/RESTART[:n]]\n\n"
-           "  controller  one of: via via496 qdi winbond holtek opti add2 adi2 lion3 cmd vic\n"
-           "              promise sis umc 2015pl sis407 (default: detected)\n"
-           "  /BUS:n      VL-bus clock in MHz (default: measured)\n"
-           "  /NO32       16-bit transfers only\n"
-           "  /NOPF       prefetch off only\n"
-           "  /LABEL:text added to the controller column\n"
-           "  /RESTART    ignore an interrupted run\n"
-           "  /RESTART:n  ignore an interrupted run and start from run n\n\n"
-           "Nothing is written to the disk: reads of one unused sector, and WRITE BUFFER.\n"
+           "HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text]\n"
+           "         [/RESTART[:n]] [/XTIDE[:n]]\n\n"
+           "file.csv     the results; rows are added to an existing file\n"
+           "controller   optional; detected if left out. One of:\n"
+           "             via via496 qdi winbond holtek opti add2 adi2 lion3 cmd vic\n"
+           "             promise sis umc 2015pl sis407\n"
+           "/BUS:n       VL-bus clock in MHz (default: measured)\n"
+           "/NO32        16-bit transfers only\n"
+           "/NOPF        prefetch off only\n"
+           "/LABEL:text  text to add to the controller column\n"
+           "/RESTART     ignore an interrupted run and start over\n"
+           "/RESTART:n   the same, but start at run n\n"
+           "/XTIDE[:n]   time the 8-bit XT-IDE card at port n, hex (default 300)\n\n"
+           "Nothing is written to the disk: it reads one unused sector and writes only\n"
+           "the drive's buffer (WRITE BUFFER).\n"
            "If the PC hangs, reset and run it again with the same CSV: it carries on.\n",
            build_id());
 }
@@ -784,6 +807,7 @@ int main(int argc, char **argv)
     struct setting s;
     struct result res[2];
     int nres;
+    unsigned xtide = 0;
     union REGS rg;
 
     for (i = 1; i < argc; i++) {
@@ -795,6 +819,8 @@ int main(int argc, char **argv)
             else if (!stricmp(a, "NOPF")) nopf = 1;
             else if (!stricmp(a, "RESTART")) restart = 1;
             else if (!strnicmp(a, "RESTART:", 8) && atoi(a + 8) >= 1) { restart = 1; restart_at = atoi(a + 8); }
+            else if (!stricmp(a, "XTIDE")) xtide = 0x300;
+            else if (!strnicmp(a, "XTIDE:", 6) && a[6]) xtide = (unsigned)strtoul(a + 6, 0, 16);
             else if (!strnicmp(a, "LABEL:", 6) && a[6]) label = a + 6;
             else { usage(); return HT_ERROR; }
         } else if (!csvname) csvname = a;
@@ -806,6 +832,11 @@ int main(int argc, char **argv)
         for (i = 0; ctls[i].name && stricmp(want, ctls[i].name); i++) ;
         if (!ctls[i].name) { printf("No controller called %s\n\n", want); usage(); return HT_ERROR; }
     }
+    if (xtide && want) { printf("/XTIDE doesn't go with a controller name.\n"); return HT_ERROR; }
+    if (xtide && (xtide < 0x200 || xtide > 0x3E0 || (xtide & 0x0F))) {
+        printf("/XTIDE:%X: the card's port is 200 to 3E0, in steps of 10 (hex).\n", xtide);
+        return HT_ERROR;
+    }
     /* HARDTIME.RUN beside the CSV */
     strncpy(runname, csvname, sizeof runname - 14);
     runname[sizeof runname - 14] = 0;
@@ -816,7 +847,16 @@ int main(int argc, char **argv)
     rg.x.ax = 0x1600;
     int86(0x2F, &rg, &rg);
     if (rg.h.al != 0x00 && rg.h.al != 0x80) { printf("Windows is running: HardTime only works from plain DOS.\n"); return HT_ERROR; }
-    if (!cpu386()) { printf("HardTime needs a 386 or later.\n"); return HT_ERROR; }
+    if (!xtide && !cpu386()) { printf("HardTime needs a 386 or later, except for an XT-IDE card (/XTIDE).\n"); return HT_ERROR; }
+    if (xtide) {
+        if (!xt_find(xtide)) {
+            printf("No drive answers on an XT-IDE card at %03Xh.\n", xtide);
+            xt_why(xtide);
+            return HT_NOTHING;
+        }
+        PRI = CHN = &xt_chan;
+        no32 = nopf = 1;
+    }
 
     /* bus clock, as VLBPIO measures it */
     {
@@ -826,18 +866,21 @@ int main(int argc, char **argv)
             bus10 = si_fsb10;
             how = "measured";
             if (bus10 > 520) { bus10 /= 2; how = "half the measured CPU bus clock"; }
-            if (bus10 < 140) { bus10 = 333; how = "ASSUMED: it couldn't be measured. Give it with /BUS:n"; }
+            if (bus10 < 140 && xt_base) bus10 = 0;
+            else if (bus10 < 140) { bus10 = 333; how = "ASSUMED: it couldn't be measured. Give it with /BUS:n"; }
         }
         si_fsb10 = bus10;
-        tps = 10000000UL / bus10;
+        if (bus10) tps = 10000000UL / bus10;
         out_sect("\nRun:");
-        out_kv("Bus clock", "%u.%u MHz (%s)", bus10 / 10, bus10 % 10, how);
+        if (!bus10) out_kv("Bus clock", "not measured (it needs a 386)");
+        else out_kv("Bus clock", "%u.%u MHz (%s)", bus10 / 10, bus10 % 10, how);
         out_kv("CPU", "%s", si_cpu);
     }
 
     /* controller */
-    found = detect(want);
-    if (!found && want && (found = forced_probe(want)) != 0) {
+    if (!xt_base) found = detect(want);
+    if (xt_base) ;                                     /* named below, once the drive is known */
+    else if (!found && want && (found = forced_probe(want)) != 0) {
         cname = found->name;
         sprintf(g_ctlname, "%.60s", found->chip);
         printf("%s: its probe found nothing, so it is set without it, as asked (manual override).\n", found->chip);
@@ -864,7 +907,7 @@ int main(int argc, char **argv)
     /* the drive */
     drives_before();
     if (dr[0].kind != 1) {
-        out_info("HardTime needs an ATA drive as primary master. Nothing done.");
+        out_info("HardTime needs an ATA drive as %s master. Nothing done.", xt_base ? "the XT-IDE card's" : "primary");
         return HT_NOTHING;
     }
     strcpy(g_model, dr[0].model);
@@ -873,6 +916,19 @@ int main(int argc, char **argv)
         memcpy(id, dr[0].id, sizeof id);
         id_string(sn, 10, 10);
         sprintf(g_hash, "%06lX", serial_hash(sn));
+    }
+
+    /* the XT-IDE card: its mode, and its bus timed as for an unknown card
+     * (on an 8088 those loops take too long for the timer) */
+    if (xt_base) {
+        char bus[64];
+        sprintf(g_ctlname, "XT-IDE card at %03Xh, %s", xt_base, xt_modename());
+        if (cpu386()) {
+            OUT(RG(HB, 6), 0xA0);
+            bc_port = RG(HB, 7);
+            bus_guess(bus);
+            if (bus[0]) { strcat(g_ctlname, ", "); strcat(g_ctlname, bus); }
+        }
     }
 
     /* no chip found: the card and its jumpers, from IDETEST's list, or
@@ -890,9 +946,9 @@ int main(int argc, char **argv)
     }
     if (label) { strcat(g_ctlname, ", "); strncat(g_ctlname, label, sizeof g_ctlname - strlen(g_ctlname) - 1); }
     out_blank();
-    out_kv("Controller", "%s%s", g_ctlname, c ? "" : ": HardTime can't set it, so only its current setting is timed");
+    out_kv("Controller", "%s%s", g_ctlname, c ? "" : xt_base ? ": it has no timing to set" : ": HardTime can't set it, so only its current setting is timed");
 
-    drives_set(4);                                      /* the drive's fastest PIO mode */
+    if (!xt_base) drives_set(4);                        /* the drive's fastest PIO mode; an XT-IDE card is far slower */
 
     /* the settings */
     if (c && !c->set) {
@@ -919,12 +975,12 @@ int main(int argc, char **argv)
     test_regs(t_lba);
     out_kv("Test sector", "%lu, %s", t_lba, why);
     memcpy(id, dr[0].id, sizeof id);
-    if (!read_sector(PRI, 0, t_lba, (dr[0].id[49] & 0x0200) != 0)) {
+    if (!read_sector(CHN, 0, t_lba, (dr[0].id[49] & 0x0200) != 0)) {
         out_info("The test sector couldn't be read at the slowest setting. Nothing done.");
         return HT_ERROR;
     }
     memcpy(ref, sec, 512);
-    OUT(0x3F6, 0x0A);
+    OUT(HC, 0x0A);
     /* the multi-sector block: from the test sector on, or ending at it near the end of the disk */
     {
         unsigned long size = drv_size(), cnt;
@@ -953,9 +1009,9 @@ int main(int argc, char **argv)
     }
     for (i = 0; i < 512; i++) wbuf[i] = (unsigned char)i;
     has_wbuf = cmd_go(0xE8) == 0;
-    if (has_wbuf) { ht_outsw((void far *)wbuf, 0x1F0, 256); (void)drain(1); (void)wait_bsy(0x3F6, 18); }
-    (void)IN(0x1F7);
-    OUT(0x3F6, 0x08);
+    if (has_wbuf) { unsigned hb = HB; ht_out16((void far *)wbuf); (void)drain(1); (void)wait_bsy(HC, 18); }
+    (void)IN(RG(HB, 7));
+    OUT(HC, 0x08);
     out_kv("Writes", has_wbuf ? "WRITE BUFFER: the drive's buffer only, never the media"
                               : "the drive refuses WRITE BUFFER: reads only");
     probe32();
@@ -969,7 +1025,7 @@ int main(int argc, char **argv)
                        ok32r[i] ? "work" : "move only 16 bits, so skipped",
                        !has_wbuf ? "untimed (no WRITE BUFFER)" : ok32w[i] ? "work" : "move only 16 bits, so skipped");
     out_kv("Settings", "%d%s, %s: %d runs", nset, npf == 2 ? " x prefetch off and on" : "",
-           use32 ? "16-bit, and 32-bit where it works" : "16-bit", nrun);
+           xt_base ? "8-bit" : use32 ? "16-bit, and 32-bit where it works" : "16-bit", nrun);
     out_kv("Results", "%s (place kept in %s)", csvname, runname);
     {                                                   /* a CSV started by another HardTime */
         FILE *f = fopen(csvname, "r");
@@ -998,7 +1054,7 @@ int main(int argc, char **argv)
             nth_setting(h / npf, &s);
             if (nhung < 64) hung[nhung++] = h;
             for (i = 0; i < 2; i++) {
-                hr[i].bits = i ? 32 : 16; hr[i].rns = hr[i].wns = hr[i].mkbs = 0;
+                hr[i].bits = BITS(i); hr[i].rns = hr[i].wns = hr[i].mkbs = 0;
                 strcpy(hr[i].rchk, "HUNG"); strcpy(hr[i].wchk, "HUNG"); strcpy(hr[i].mchk, "HUNG");
             }
             csv_rows(h, &s, pf, hr, nwidths(pf), "HUNG: the PC was reset during this setting");
@@ -1025,7 +1081,7 @@ int main(int argc, char **argv)
         hk = beyond_hang(k);
         if (hk >= 0) {
             for (i = 0; i < 2; i++) {
-                res[i].bits = i ? 32 : 16; res[i].rns = res[i].wns = res[i].mkbs = 0;
+                res[i].bits = BITS(i); res[i].rns = res[i].wns = res[i].mkbs = 0;
                 strcpy(res[i].rchk, "skipped"); strcpy(res[i].wchk, "skipped"); strcpy(res[i].mchk, "skipped");
             }
             sprintf(err, "skipped: no slower than run %d, which hung", hk + 1);

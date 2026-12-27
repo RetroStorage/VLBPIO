@@ -9,7 +9,7 @@
  *
  *   VLBPIO [options]               interactive: shows the system and what each
  *                                  level would set, asks, sets and checks
- *   VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF] [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
+ *   VLBPIO pio [controller] [/DETECT:chip] [/P:n] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF] [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]
  *   VLBPIO /?  or /H               the usage text
  *
  *   pio         0-5. 0 = the slowest setting the controller has, 5 = the
@@ -21,6 +21,11 @@
  *               sis407). Without it the controller is detected, as IDETEST
  *               does. "drive" leaves the controller alone and only sets the
  *               drives' PIO mode: for jumper-configured cards.
+ *   /DETECT:chip  the same as the controller's name, as in IDETEST; also
+ *               without a level. /DETECT:? shows the usage text
+ *   /P:n        a drive on the channel to set, numbered as in IDETEST: 0 or
+ *               1 the primary (the default), 2 or 3 the secondary. It always
+ *               sets the whole channel
  *   /P:2        set the secondary channel (170h) and its drives instead of
  *               the primary, on six chips only: qdi (the QD6580), umc,
  *               2015pl, sis, lion3 and winbond (on the 2015PL and Lion3+ it
@@ -55,6 +60,9 @@
 #pragma disable_message(202)    /* probe.c's report functions aren't used here */
 #endif
 #include <io.h>
+#ifndef VLBPIO_LIB
+#define NO_XTIDE                        /* an XT-IDE card has no timing to set; HardTime times it */
+#endif
 #include "../common/probe.c"
 
 /* ------------------------------------------------------------------ */
@@ -1140,6 +1148,10 @@ static void drives_before(void)
     int d, i;
     char lb[12];
     if (!g_tight) out_blank();
+#ifndef NO_XTIDE
+    if (xt_base) out_sect("Drives on the XT-IDE card (%03Xh):", CHN->base);
+    else
+#endif
     out_sect("Drives on the %s channel (%03Xh):", g_sec ? "secondary" : "primary", CHN->base);
     for (d = 0; d < 2; d++) {
         struct drv *p = &dr[d];
@@ -1598,8 +1610,8 @@ static void usage_text(int paged)
 {
     int i;
     say("Usage: VLBPIO                 interactive: shows the speeds, asks, sets, checks\n"
-        "       VLBPIO pio [controller] [/P:2] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]\n"
-        "              [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file]\n\n"
+        "       VLBPIO pio [controller] [/P:n] [/V] [/BUS:n] [/PF:ON|OFF] [/PW:ON|OFF]\n"
+        "              [/IORDY:ON|OFF] [/32] [/R:rr=vv] [/LOG:file] [/DETECT:x]\n\n"
         "pio         0-5: 0 = the controller's slowest setting, 5 = its fastest,\n"
         "            1-4 = the closest setting to ATA PIO mode 1-4 that isn't faster\n"
         "controller  optional; detected if left out. One of:\n"
@@ -1607,9 +1619,11 @@ static void usage_text(int paged)
     for (i = 0; ctls[i].name; i++) say(" %s", ctls[i].name);
     say("\n            or DRIVE: leave the controller alone and set only the drives'\n"
         "            PIO mode (for jumper-configured cards)\n"
-        "/P:2        the secondary channel (170h) instead of the primary: qdi\n"
-        "            (QD6580), umc, 2015pl, sis, lion3, winbond (turns the 2015PL's\n"
-        "            and Lion3+'s second port on)\n");
+        "/DETECT:x   look only for chip x: the same as naming it as the controller\n"
+        "/P:n        the channel: 0-1 primary (default), 2-3 secondary (170h). Sets both\n"
+        "            of its drives. The secondary only on qdi (QD6580), umc, 2015pl,\n"
+        "            sis, lion3, winbond (turns the 2015PL's and Lion3+'s second port\n"
+        "            on)\n");
     if (paged && isatty(fileno(stdout))) {
         printf("-- press a key --"); fflush(stdout);
         (void)get_key();
@@ -2093,7 +2107,7 @@ static int interactive(const struct ctl *c, const char *name, unsigned given10)
 
 int main(int argc, char **argv)
 {
-    const char *want = 0, *logname = 0, *name = 0;
+    const char *want = 0, *det = 0, *logname = 0, *name = 0;
     const struct probe *found = 0;
     struct ctl *c = 0;
     int pio = -1, i, bad, drive_only = 0, set_ok = 0, no_card = 0, inter;
@@ -2108,7 +2122,8 @@ int main(int argc, char **argv)
             if (!stricmp(a, "?") || !stricmp(a, "H") || !stricmp(a, "HELP")) { usage_text(1); return 0; }
             else if (!stricmp(a, "V")) verbose = 1;
             else if (!strcmp(a, "32")) g_chk32 = 1;
-            else if (!stricmp(a, "P:2")) pick_chan(1);
+            else if (!strnicmp(a, "P:", 2) && a[2] >= '0' && a[2] <= '3' && !a[3]) pick_chan(a[2] >= '2');  /* IDETEST's device numbers */
+            else if (!strnicmp(a, "DETECT:", 7) && a[7]) det = a + 7;
             else if (!strnicmp(a, "BUS:", 4) && atoi(a + 4) >= 8 && atoi(a + 4) <= 66) bus10 = (unsigned)atoi(a + 4) * 10;
             else if (!strnicmp(a, "LOG:", 4) && a[4]) logname = a + 4;
             else if (!stricmp(a, "PF:ON")) { opt_pf = 1; pf_given = 1; }
@@ -2131,7 +2146,17 @@ int main(int argc, char **argv)
     }
     inter = pio < 0;                            /* no level: ask for one */
     given10 = bus10;
+    if (det && !strcmp(det, "?")) { usage_text(1); return 0; }
+    if (det && want) {
+        say("Give the controller once: %s or /DETECT:%s, not both.\n", want, det);
+        return VX_ERROR;
+    }
+    if (det && strchr(det, ',')) {
+        say("/DETECT takes one chip here: VLBPIO sets one controller.\n");
+        return VX_ERROR;
+    }
     if (want && !stricmp(want, "DRIVE")) { drive_only = 1; want = 0; }
+    if (det) want = det;                        /* /DETECT:x is the controller's name, spelled as in IDETEST */
     if (want) {
         for (i = 0; ctls[i].name && stricmp(want, ctls[i].name); i++) ;
         if (!ctls[i].name) { say("No controller called %s\n\n", want); usage_pio(); return VX_ERROR; }

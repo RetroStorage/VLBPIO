@@ -29,7 +29,7 @@ These are the checks IDETEST, VLBPIO, HARDTIME and QUAKECPY run
 | Promise PDC20630 | I | As the PDC20230C. Then set `1F4h` bit 3, leave, and write `05h`, then `02h`, to `1F8h` | As the PDC20230C, and `1F8h` bits 2–0 read back each value |
 | QDI QD6500 | R | Read `31h`, then `B1h` | Bits 7–4 are `C`; bit 1 is clear at `31h`, set at `B1h` |
 | QDI QD6580 | R | Read `31h`, then `B1h` | Bits 7–4 are `A` or `5`; bit 1 is clear at `31h`, set at `B1h` |
-| SiS 83C601 | I | As the 83C611 | As the 83C611: the check can't tell them apart |
+| SiS 83C601 | I | As the 83C611 | As the 83C611: the check can't tell them apart. Reads later in the setting sequence differed, in one run on each chip |
 | SiS 83C611 | I | Read `1F3h`, then `1F2h` four times. Write `F3h` to `1F2h` and read it | It reads `D3h` |
 | SiS 85C407 | X | Read registers `50h`–`5Ah` of the chipset through index `22h` / data `23h`. Then write `7Fh` to `9Ch`, read `104h`, write `FFh` to `9Ch` | The chipset registers aren't all `FFh` or all equal, and `104h` reads `69h`, `67h` or `63h`. Untested on a board |
 | UMC UM8672F | X | Write `5Ah` to `108h` (unlock), then `D5h`; read `109h`; write `A5h` to `108h` (lock) | It reads `A0h` or `A2h` |

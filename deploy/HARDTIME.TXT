@@ -11,15 +11,17 @@ setting, for a table of waits by chip, setting, width, direction and
 prefetch; settings nobody sampled can then be worked out from it. It also
 shows which cards work 32-bit and which work with prefetch.
 
-Run it from plain DOS on a 386 or later: it stops under Windows. Don't
-load the card's own DOS driver with it.
+It also times an 8-bit XT-IDE card (/XTIDE), which has one setting.
+
+Run it from plain DOS: it stops under Windows. It needs a 386 or later,
+except for an XT-IDE card. Don't load the card's own DOS driver with it.
 
 
 USAGE
 -----
 
   HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text]
-           [/RESTART[:n]]
+           [/RESTART[:n]] [/XTIDE[:n]]
 
   file.csv     The results. Rows are appended; the header goes only into
                a new file.
@@ -49,11 +51,16 @@ USAGE
                run column), still appending to the CSV. For going back
                over a stretch, or past a setting that keeps hanging.
 
+  /XTIDE[:n]   Time the master on an 8-bit XT-IDE card at port n (hex, 200
+               to 3E0, default 300) instead of the primary channel. See
+               "XT-IDE cards".
+
 Exit codes:
 
   0  done
   1  no ATA drive as primary master, or the controller asked for wasn't
-     found and can't be set without its probe
+     found and can't be set without its probe, or no drive answers on the
+     XT-IDE card
   2  stopped with Esc, or the CSV couldn't be written
   3  any other error (usage, Windows running, no 386)
 
@@ -71,8 +78,10 @@ WHAT IT DOES
    questions. The answers go into the controller column, for example
    "DTC 805, Configured for VLB <= 33 MHz, setting A". Only the current
    setting is timed then: change the jumpers and run HardTime again for
-   the next one. With input redirected nothing is asked, and the column
-   reads "not detected".
+   the next one. For "PCI, ISA, or unknown" and "ISA IDE card" it guesses
+   the bus and its clock instead, from how fast the drive's status
+   register answers (IDETEST.TXT has more). With input redirected
+   nothing is asked, and the column reads "not detected".
 
 3. It picks a test sector no partition uses: the last sector after the
    last partition, or the last one before the first partition, or sector
@@ -184,6 +193,29 @@ Prefetch runs twice (off, then on) only when VLBPIO's setter has a
 prefetch bit for the chip, and not with an ATAPI drive on the channel or
 with /NOPF.
 
+XT-IDE CARDS
+------------
+
+  HARDTIME X.CSV /XTIDE        the card at 300h
+  HARDTIME X.CSV /XTIDE:320    the card at 320h
+
+An XT-IDE card has no timing to set, so this is one run: the reads, the
+multi-sector check and the writes, 8-bit. HardTime finds the card's mode
+(hi-speed or compatibility) by itself, and the setting column says which.
+To time the other mode, change J1 and J2, set the XTIDE Universal BIOS to
+match, and run it again.
+
+  - If no drive answers, it prints what the card's ports read. All FF means
+    nothing is on those ports. On a Rev 4 the port switches for 300h are A9
+    and A8 on, A7 to A4 off; the ROM's switches don't matter here.
+  - It runs on an 8088 or 286 too. There the bus clock can't be measured,
+    and bus_mhz is empty.
+  - bits is 8, and the ns are per byte. A 16-bit word takes two.
+  - On a 386 or later the controller column has the ISA clock too, worked
+    out from how fast the card's registers answer.
+  - The drive keeps the PIO mode it has.
+
+
 
 HANGS
 -----
@@ -240,7 +272,7 @@ to: the new rows get their own header line first.
   chip_byte          Coded chips: the byte the setter wrote (as VLBPIO's
                      VLBPIO= byte).
   prefetch           off, on, or none (no prefetch bit known).
-  bits               16 or 32.
+  bits               16 or 32; 8 on an XT-IDE card.
   read_ns, read_kbs  ns per transfer and KB/s. Empty when the reads
                      failed or 32-bit moved only 16 bits.
   read_check         OK; BAD n words (the most in any of the 16 reads);

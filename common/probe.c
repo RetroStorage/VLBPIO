@@ -73,6 +73,9 @@ static int cpu386(void) { return 0; }   /* the 32-bit check is Watcom-only */
 #define rep_insd(b, p, n)
 #endif
 
+#include "../common/xtide.h"
+#include "../common/xtide.c"     /* 8-bit XT-IDE cards: the register map and the data port */
+
 static int verbose = 0;
 static FILE *logf = 0;                  /* /LOG:file */
 #include "../common/logchk.c"      /* write errors on the log */
@@ -168,6 +171,19 @@ static const struct chan chans[] = {
     { 0, 0, 0, 0 }
 };
 
+#ifndef NO_XTIDE
+static struct chan xt_chan = { 0, 0, "XT-IDE", 0 };     /* set by xt_find() */
+
+/* The XT-IDE card at 'base': its mode and its channel. 0 = none. */
+static int xt_find(unsigned base)
+{
+    if (!xt_open(base)) return 0;
+    xt_chan.base = xt_base;
+    xt_chan.ctl = xt_ctl();
+    return xt_mode;
+}
+#endif
+
 static unsigned id[256];
 static unsigned char sec[512];
 
@@ -209,16 +225,16 @@ static int drive_present(const struct chan *ch, int dev)
 {
     unsigned b = ch->base;
     unsigned char st;
-    OUT(b + 6, dev ? 0xB0 : 0xA0);
+    OUT(RG(b, 6), dev ? 0xB0 : 0xA0);
     delay400(ch->ctl);
     st = IN(ch->ctl);
     V(("%s %s: status %02Xh after select\n", ch->name, dev ? "slave" : "master", st));
     if (st == 0xFF || st == 0x7F) return 0;
     if (wait_bsy(ch->ctl, 18) < 0) return 0;          /* 1 s */
-    OUT(b + 2, 0x55); OUT(b + 3, 0xAA);
-    OUT(b + 2, 0xAA); OUT(b + 3, 0x55);
-    OUT(b + 2, 0x55); OUT(b + 3, 0xAA);
-    if (IN(b + 2) != 0x55 || IN(b + 3) != 0xAA) return 0;
+    OUT(RG(b, 2), 0x55); OUT(RG(b, 3), 0xAA);
+    OUT(RG(b, 2), 0xAA); OUT(RG(b, 3), 0x55);
+    OUT(RG(b, 2), 0x55); OUT(RG(b, 3), 0xAA);
+    if (IN(RG(b, 2)) != 0x55 || IN(RG(b, 3)) != 0xAA) return 0;
     return 1;
 }
 
@@ -234,16 +250,16 @@ static int identify(const struct chan *ch, int dev)
     int st, i;
 
     for (;;) {
-        OUT(b + 6, dev ? 0xB0 : 0xA0);
+        OUT(RG(b, 6), dev ? 0xB0 : 0xA0);
         delay400(ch->ctl);
-        OUT(b + 7, cmd);
+        OUT(RG(b, 7), cmd);
         delay400(ch->ctl);
         st = IN(ch->ctl);
         if (st == 0x00 || st == 0xFF) return 0;       /* nobody there */
         st = wait_bsy(ch->ctl, 182);                   /* 10 s */
         if (st < 0) { V(("IDENTIFY %02Xh: still busy\n", cmd)); return 0; }
         if (st & 0x01) {
-            unsigned char m = IN(b + 4), h = IN(b + 5);
+            unsigned char m = IN(RG(b, 4)), h = IN(RG(b, 5));
             V(("IDENTIFY %02Xh aborted, signature %02Xh %02Xh\n", cmd, m, h));
             if (cmd == 0xEC && ((m == 0x14 && h == 0xEB) || (m == 0x69 && h == 0x96))) {
                 cmd = 0xA1;
@@ -257,10 +273,10 @@ static int identify(const struct chan *ch, int dev)
             rep_insd((void far *)id2, b, 128);
             /* A card that splits a 32-bit read into 16-bit reads at 1F0h and
              * 1F2h leaves half the data in the drive: drain it. */
-            for (i = 0; i < 256 && (IN(b + 7) & 0x08); i++) (void)INW(b);
+            for (i = 0; i < 256 && (IN(RG(b, 7)) & 0x08); i++) (void)xt_inw(b);
         } else
-            for (i = 0; i < 256; i++) id[i] = INW(b);
-        (void)IN(b + 7);                                /* clear any pending IRQ */
+            for (i = 0; i < 256; i++) id[i] = xt_inw(b);
+        (void)IN(RG(b, 7));                                /* clear any pending IRQ */
         return cmd == 0xA1 ? 2 : 1;
     }
 }
@@ -286,19 +302,19 @@ static int read_sector(const struct chan *ch, int dev, unsigned long lba, int us
         s = (unsigned char)(lba % spt + 1);
         c_lo = (unsigned char)cyl; c_hi = (unsigned char)(cyl >> 8);
     }
-    OUT(b + 6, dh);
+    OUT(RG(b, 6), dh);
     delay400(ch->ctl);
     if (wait_bsy(ch->ctl, 18) < 0) return 0;
-    OUT(b + 2, 1); OUT(b + 3, s); OUT(b + 4, c_lo); OUT(b + 5, c_hi);
-    OUT(b + 7, 0x20);
+    OUT(RG(b, 2), 1); OUT(RG(b, 3), s); OUT(RG(b, 4), c_lo); OUT(RG(b, 5), c_hi);
+    OUT(RG(b, 7), 0x20);
     delay400(ch->ctl);
     st = wait_drq(ch->ctl, 182);
     if (st < 0 || (st & 0x01) || !(st & 0x08)) return 0;
     for (i = 0; i < 256; i++) {
-        unsigned w = INW(b);
+        unsigned w = xt_inw(b);
         sec[2 * i] = (unsigned char)w; sec[2 * i + 1] = (unsigned char)(w >> 8);
     }
-    (void)IN(b + 7);
+    (void)IN(RG(b, 7));
     return 1;
 }
 
@@ -386,15 +402,15 @@ static int native_max(const struct chan *ch, int dev, unsigned long *max)
 {
     unsigned b = ch->base;
     int st;
-    OUT(b + 6, dev ? 0xF0 : 0xE0);
+    OUT(RG(b, 6), dev ? 0xF0 : 0xE0);
     delay400(ch->ctl);
-    OUT(b + 7, 0xF8);
+    OUT(RG(b, 7), 0xF8);
     delay400(ch->ctl);
     st = wait_bsy(ch->ctl, 36);
-    if (st < 0 || (st & 0x01)) { (void)IN(b + 7); return 0; }
-    *max = (unsigned long)IN(b + 3) | ((unsigned long)IN(b + 4) << 8) |
-           ((unsigned long)IN(b + 5) << 16) | ((unsigned long)(IN(b + 6) & 0x0F) << 24);
-    (void)IN(b + 7);
+    if (st < 0 || (st & 0x01)) { (void)IN(RG(b, 7)); return 0; }
+    *max = (unsigned long)IN(RG(b, 3)) | ((unsigned long)IN(RG(b, 4)) << 8) |
+           ((unsigned long)IN(RG(b, 5)) << 16) | ((unsigned long)(IN(RG(b, 6)) & 0x0F) << 24);
+    (void)IN(RG(b, 7));
     return 1;
 }
 
@@ -555,11 +571,11 @@ static void pm_size(void)
 {
     const struct chan *ch = &chans[0];
     int kind;
-    if (IN(ch->base + 7) == 0xFF && IN(ch->ctl) == 0xFF) return;
+    if (IN(RG(ch->base, 7)) == 0xFF && IN(ch->ctl) == 0xFF) return;
     out_muted = 1;
     OUT(ch->ctl, 0x0A);
     if (drive_present(ch, 0) && (kind = identify(ch, 0)) != 0) show_drive(ch, 0, kind);
-    OUT(ch->base + 6, 0xA0);
+    OUT(RG(ch->base, 6), 0xA0);
     delay400(ch->ctl);
     OUT(ch->ctl, 0x08);
     out_muted = 0;
@@ -583,6 +599,9 @@ static int id_diff(int *first)
 static void check32(const struct chan *ch, int dev)
 {
     int i, diff, first;
+#ifndef NO_XTIDE
+    if (xt_base && ch->base == xt_base) { out_kv("32-bit", "No: an 8-bit card"); return; }
+#endif
     if (!cpu386()) { out_kv("32-bit", "not tested (needs a 386)"); return; }
     id_dword = 1;
     i = identify(ch, dev);
@@ -602,10 +621,15 @@ static int scan_drives(int all)
 {
     int c, dev, kind, n = 0;
     out_blank(); out_sect("Drives:");
+#ifdef NO_XTIDE
     for (c = 0; chans[c].base; c++) {
         const struct chan *ch = &chans[c];
+#else
+    for (c = xt_base ? -1 : 0; c < 0 || chans[c].base; c++) {   /* the XT-IDE card given comes first */
+        const struct chan *ch = c < 0 ? &xt_chan : &chans[c];
+#endif
         if (ch->ext && !all) continue;
-        if (IN(ch->base + 7) == 0xFF && IN(ch->ctl) == 0xFF) {
+        if (IN(RG(ch->base, 7)) == 0xFF && IN(ch->ctl) == 0xFF) {
             V(("%s channel (%03Xh): floating bus\n", ch->name, ch->base));
             continue;
         }
@@ -620,7 +644,7 @@ static int scan_drives(int all)
             check32(ch, dev);
             n++;
         }
-        OUT(ch->base + 6, 0xA0);                        /* leave the master selected */
+        OUT(RG(ch->base, 6), 0xA0);                        /* leave the master selected */
         delay400(ch->ctl);
         OUT(ch->ctl, 0x08);                             /* IRQs back on */
     }
@@ -690,6 +714,11 @@ void ip_bios(void)
     flush_all();
 }
 
+#ifndef NO_XTIDE
+/* The XT-IDE card at 'base' (/XTIDE): 0 when no drive answers there */
+int ip_xtide(unsigned base) { return xt_find(base); }
+#endif
+
 /* The option ROM segment INT 13h runs from without shadowing, 0 if none
  * (known once the BIOS section has run). */
 unsigned ip_i13_rom(void) { return bi_i13_rom; }
@@ -714,6 +743,9 @@ void ip_ports(void)
                            : "IDE controllers:");
     flush_all();
     ide_scan();
+#ifndef NO_XTIDE
+    if (xt_base) out_kv("XT-IDE card", "%03Xh, %s", xt_base, xt_modename());
+#endif
     flush_all();
 }
 
@@ -724,11 +756,11 @@ int ip_drives(void)
     return n;
 }
 
-/* 1 if 'name' is one of the probes */
-int ip_known(const char *name)
+/* The chip of the probe called 'name', 0 if there is no such probe */
+const char *ip_known(const char *name)
 {
     int i;
-    for (i = 0; probes[i].name; i++) if (!stricmp(name, probes[i].name)) return 1;
+    for (i = 0; probes[i].name; i++) if (!stricmp(name, probes[i].name)) return probes[i].chip;
     return 0;
 }
 
@@ -740,8 +772,19 @@ void ip_list(void)
         out_row("  %-8s %c  %s\n", probes[i].name, probes[i].cls, probes[i].chip);
 }
 
+/* 1 if 'name' is in the comma-separated 'list' */
+static int in_list(const char *list, const char *name)
+{
+    unsigned n = strlen(name), k;
+    for (; *list; list += k, list += *list != 0) {
+        k = strcspn(list, ",");
+        if (k == n && !strnicmp(list, name, n)) return 1;
+    }
+    return 0;
+}
+
 /* The "VLB IDE controllers:" section: the probes in their order (or only
- * the one called 'only'), stopping at the first that finds its chip unless
+ * those named in 'only', with commas between them), stopping at the first that finds its chip unless
  * 'nostop'. Each one found gets a Found line and its evidence; with none,
  * a note. Returns 1 with 'chip' and 'detail' (the first one found's) and
  * 'probe' (its name) filled, 0 if none. */
@@ -759,7 +802,7 @@ int ip_vlb(const char *only, int nostop, char *chip, char *detail, const char **
         for (i = 0; probes[i].name; i++) {
             const struct probe *p = &probes[i];
             if (p->run != k || stop) continue;
-            if (only && stricmp(only, p->name)) continue;
+            if (only && !in_list(only, p->name)) continue;
             if (!only && p->cls == 'X' && safe_mode) {
                 if (verbose) out_sub("%-8s %c  %s: skipped (/SAFE)", p->name, p->cls, p->chip);
                 continue;

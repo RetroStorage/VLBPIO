@@ -66,6 +66,7 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 
 ### Chaintech CT9000
 
+- **IORDY in the runs below:** IDETEST's picture called the IORDY jumper JP5. On the card IORDY is JP6, and JP5 is the IRQ. If JP5 was the one moved, the "IORDY on" and "IORDY off" runs differ in the IRQ jumper instead, and the labels don't count.
 - **Compatibility:** picky about CF cards.
   - In build 261202.1053 runs (CT9K-CF4, CT9K-CF8):
     - the TS4GCF22IG14IMB (PIO 4 with IORDY) gave bad dwords at Mode 0 with IORDY off (62,975) and at Mode 3 with IORDY on (2,332), the same words wrong in every read pass;
@@ -84,6 +85,15 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
   - Register reads took 1,641–1,643 ns at `1F7h`, `3F6h` and the motherboard's port `61h` alike, in every run
   - JUMPER (build 261202.1108), IORDY on: Mode 3 reads 5,694 KB/s, write 4,854, random reads 0.24 ms; Mode 1 reads 3,112, write 2,890, random 0.31 ms. IDETEST's estimates: PIO 2 and PIO 1
   - IDEPROBE dumps between those runs (build 261202.1336, /W /ALL): every IDE register answered at the ISA time of an empty port (1,280 ns by its loop), whatever the jumpers; no unlock sequence got an answer, no port in `100h`-`3FFh` changed with the jumpers, and the card decodes 10 address bits. No identifying register found. The card's own VGA ports (`3C0h`-`3DFh`) answered on the VL bus, in 239-422 ns, and decode all 16 address bits
+- **HardTime (build 261223.1417, TS4GCF serial hash F410B1, 33.3 MHz bus, L1 on; `HARDTIME UM82C871F UM85C418F CT9000 W83759F - TS4GCF F410B1.CSV`):** bus jumper at 33 MHz, IORDY (JP6) off. Every check passed at both modes, on the card model that gave bad dwords before.
+
+  | Mode | 16-bit read | 16-bit write | 32-bit read | 32-bit write | 16 sectors (KB/s) |
+  |---|---|---|---|---|---|
+  | 3 (240 ns) | 12 clk | 11 clk | 21 clk | 21 clk | 4,647 |
+  | 0 (600 ns) | 25 clk | 24 clk | 47 clk | 47 clk | 2,412 |
+
+  - Less HardTime's own time. They fit cycles of 9 and 22 clocks, the plain W83759's modes 2 and 0 for a bus of 33 MHz or slower; the W83759F takes the same times to the clock at 240 ns.
+  - The TS4GCF's bad dwords came with JP6 not known to be off (see the first point), so IORDY may have been the cause.
 
 ### CMD PCI0640B
 
@@ -117,6 +127,17 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
   - **F:** 383 ns per word, 668 per dword (+15%), as before; reads 5,753 KB/s, write 5,037, random reads 0.37 ms
   - **7:** 471 ns per word, 936 per dword (+1%); reads 3,878 KB/s, write 3,572, random reads 0.41 ms. 471 is 420 + 51: 14 clocks, which fits 21 − n
   - **IDEPROBE** (build 261202.1524) before each run: the task-file registers read in 1,280 ns at both settings, the ISA bus's time, so the chip doesn't answer them on the VL bus (unlike the GoldStar cards). No unlock sequence got an answer, and no port changed with the setting
+- **HardTime (build 261223.1442, TS4GCF serial hash F410B1, L1 on; `HARDTIME GM82C711 GM82C712 DTC805 ISA - TS4GCF F410B1.CSV`):** W5 in its 33 MHz position. Every check passed. Net clocks:
+
+  | Setting | Bus | 16-bit read, write | 32-bit read | 32-bit write | 16 sectors (KB/s) |
+  |---|---|---|---|---|---|
+  | F | 33.3 MHz | 10, 9 clk | 21 clk | 19 clk | 5,202 (16-bit), 5,005 (32-bit) |
+  | F | 25 MHz | 10, 9 clk | 21 clk | 19 clk | 3,888 (16-bit), 3,740 (32-bit) |
+  | 7 | 33.3 MHz | 15, 15 clk | 30 clk | 30 clk | 3,720 (16-bit), 3,723 (32-bit) |
+
+  - The chip counts bus clocks: the same at 25 and 33.3 MHz.
+  - 7 is its chart's 14 clocks plus 1; F reads as if its cycle were 9 clocks, not the chart's 8.
+  - The drive's registers answered at the ISA bus's speed (1,232 ns), as IDEPROBE had shown.
 
 ### GoldStar GM82C711
 
@@ -124,6 +145,18 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
   - Setting 0: data port 16-bit 534 ns per word (3,660 KB/s), 32-bit 851 ns per dword (4,589 KB/s), +25%. Reads 5,169 KB/s, write 4,676, random reads 0.37 ms. IDETEST's estimate: PIO 2. The table's figures are from here
   - Setting 7: 740 ns per word, 1,388 per dword, +7%. Reads 2,744 KB/s, write 2,673, random reads 0.45 ms. IDETEST's estimate: PIO 1. So 0 is the fastest, as the jumper list says
   - The task-file registers answer on the VL bus, at the jumpered speed: IDEPROBE (build 261202.1524) read `1F1h`-`1F7h` and `3F6h` in 449 ns at setting 0 and 717-720 ns at setting 7, against 1,280 ns for the ISA bus; `170h` stays at ISA speed. No unlock sequence got an answer, and no other port changed with the setting. The GM82C712 times the same at both settings, so the two can't be told apart this way
+- **HardTime (build 261223.1442, TS4GCF serial hash F410B1, 33.3 MHz bus, L1 on; `HARDTIME GM82C711 GM82C712 DTC805 ISA - TS4GCF F410B1.CSV`):** every check passed. Net clocks:
+
+  | Card | Logged setting | 16-bit read, write | 32-bit read | 32-bit write | 16 sectors, 32-bit (KB/s) |
+  |---|---|---|---|---|---|
+  | GM82C711 | 0 | 13 clk | 25 clk | 23 clk | 4,503 |
+  | GM82C711 | 5, really 3 | 16 clk | 31 clk | 29 clk | 3,720 |
+  | GM82C712 | 0 | 13 clk | 25 clk | 23 clk | 4,500 |
+  | GM82C712 | 4 | 17 clk | 33 clk | 31 clk | 3,513 |
+
+  - **One clock a setting:** 4 adds 4 clocks to a word, and setting 7 added 7 in the runs above. The GM82C711's second run added 3, so its jumpers were at 3 (JP2 on 2-3, JP3 and JP4 on 1-2), not the 5 that was logged (Douglar thought they may have been misread). The CSVs keep the 5.
+  - The two chips time the same.
+  - The registers read in 491 ns at setting 3, on the VL bus.
 
 ### Holtek HT-6560A
 
@@ -260,7 +293,30 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 
 - **HardTime (build 261222.1110, TS4GCF F410B1, 33.3 MHz bus, L1 on; `HARDTIME PDC20630 PDC20230-C BUS50, SiS601 TS8310A PDC20230-B QD6500 over-33 strap - SFCF8192 TS4GCF F410B1.CSV`):** wait states 7-0 with prefetch off and on. Everything passed except IDENTIFY and a 16-bit READ SECTORS at wait state 5 with prefetch on (159 words wrong). Wait state 0 with prefetch on hung the PC; HardTime wrote that row on its next start, so it carries that start's label, `sis611`. The times are those of the two L1-on runs of build 261208.1919 to a clock, and no run has got past the same setting.
 
+- **Power-on timing, and what the probe does to it (build 261226.2318, TS4GCF F410B1, 33.3 MHz, no setting since power-on; `SiS 83C601 - TS4GCF F410B1 (power-on timing, DETECT none and sis).TXT`):** the same numbers as the 83C611 in every test (see there): 832 ns per word and 1,480 per dword, 2,673 KB/s read and 2,076 write (medians). That is 2 clocks a dword slower than wait state 7 as VLBPIO writes it on this chip (1,421 ns, 2,793 KB/s).
+
 ### SIS 83C611
+
+- **Power-on timing, and what the probe does to it (build 261226.2318, TS4GCF F410B1, 33.3 MHz, stock MR BIOS, so no setting since power-on; `SiS 83C611 - TS4GCF F410B1 (power-on timing, DETECT none and sis).TXT`, the 83C601 run right after it):**
+  - **The probe leaves the speed alone.** With `/DETECT:none` and then `/DETECT:sis`, both cards gave 838 and 832 ns per word, 1,486 and 1,480 per dword, 956 and 949 per word written, 1,755 and 1,748 per dword written, and 2,673 KB/s read. The 6-7 ns are the same for a word and a dword, so they are not the chip's: one wait state is 60 ns a word. Verify passed in all four runs.
+  - **The start of the handshake is the same on both chips:** `1F2h` reads `D3h` after the `F3h`, then `FFh` on the next read. They differ further on (next entry).
+  - **Power-on is this chip's wait state 7** (HardTime: 1,480 ns per dword).
+  - **The first write test after power-on is slow** (882 and 1,053 KB/s average, one block at about 170, against 2,064 on the second run). It was the first run on both chips, so it is more likely the CF card than the controller.
+  - **The older probe,** which put `1F2h` back without ending the sequence, probably did no harm either: the first runs of build 261129.1603 gave 832 ns per word and 2,674 KB/s on both chips. Only their CSV rows are left, so that nothing had set the chip before them can't be checked.
+
+- **What `1F2h` reads through the whole setting sequence (VLBPIO 261226.2318, level 4, `/V`, TS4GCF F410B1, 33.3 MHz, no setting since power-on; `SiS 83C601` and `SiS 83C611 - TS4GCF F410B1 (VLBPIO 4, handshake reads).TXT`):** one run on each chip; VLBPIO's check passed on both.
+
+  | After writing | 83C601 reads | 83C611 reads |
+  |---|---|---|
+  | `F3h` | `D3h FFh` | `D3h FFh` |
+  | byte 1, `71h` | `FFh 01h` | `FFh 03h` |
+  | byte 2, `B5h` | `B1h 00h` | `B3h 0Ch` |
+  | byte 3, `02h` / `0Eh` (as read, plus the PIO 3 bit) | `02h 0Ch 0Ch` | `0Eh 0Eh 0Eh` |
+
+  - **They fit one pattern:** the first read after a write shows the register just written, the next one the register that comes next. Byte 1 read `FFh`, not the `71h` written. Byte 2 takes its high digit from the write and keeps its low digit, 1 on the 83C601 and 3 on the 83C611.
+  - **That low digit might tell the chips apart,** but it could also be a strap on the card or a power-on value: it needs a second run, and another card of either chip.
+
+- **Still open: the probe on a chip that something else has set.** The two power-on runs can't show it, as the chip is at its slowest there. IDETEST's probe of 2026-12-06 took the 83C601 from the BIOS's PIO 4+ (6,830 KB/s) to 3,386. The present probe writes a known setting again; with an unknown one it only ends the sequence, and that hasn't been tried on a chip set faster.
 
 - **HardTime at 33.3 and 25 MHz (build 261222.1110, TS4GCF serial hash F410B1, L1 on; `HARDTIME QD6500 W83759A ADI2 2015PL SiS611 25MHz, SiS611 - TS4GCF F410B1.CSV`, labelled `611-33` and `sis611`):** wait states 7-0 with prefetch off and on, 16- and 32-bit; every check passed, also wait state 0 with prefetch on, which hangs the 83C601. (The two empty 33.3 MHz rows labelled `sis611` in HARDTIME.CSV are that 83C601 hang.)
   - **In clocks both speeds agree.** Less HardTime's own time, a dword read takes 48, 44, 40, 36, 32, 28, 24 and 20 clocks at wait states 7-0, and a write 58, 58, 50, 46, 42, 38, 34 and 26.
@@ -300,8 +356,31 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 | 3 / 3 | 6 + 7 = 13T | 390 | 593 | 393 | +19% | 3,872 | 3,525 | 0.42 |
 | 0 / 0 | 3 + 4 = 7T | 210 | 442 | (floor) | +26% | 5,514 | 4,841 | 0.38 |
 
-  - **What it shows:** the chart's ACT = JPC + 3 and REC = JPR + 4 hold for F/F, F/0 and 3/3 to within one nanosecond, plus a fixed ~200 ns per cycle (about 7 clocks; the DTC 805 adds ~51). 7/7 is 4 clocks slower than the chart: 25T, as if one jumper were set for JPC B (14T) or JPR B (15T); to be checked with 7/0 and 0/7. 0/0 sits at 442 ns, the same floor the CT9000 reaches at Mode 3 on this board, so 7T can't be checked from it. The table's Latency (0.38 ms) is from 0/0
+  - **What it shows:** the chart's ACT = JPC + 3 and REC = JPR + 4 hold for F/F, F/0 and 3/3 to within one nanosecond, plus a fixed ~200 ns per cycle (about 7 clocks; the DTC 805 adds ~51). 7/7 is 4 clocks slower than the chart: 25T, which fits JPR B (15T): see the HardTime runs below. 0/0 sits at 442 ns, the same floor the CT9000 reaches at Mode 3 on this board, so 7T can't be checked from it. The table's Latency (0.38 ms) is from 0/0
   - **IDEPROBE** (build 261202.1524) before each run: the task-file registers read in 1,280 ns at every setting, the ISA bus's time; no unlock sequence got an answer, and no port changed with the jumpers. With this card fitted, every empty port in `100h`-`3FFh` (and `170h`-`17Fh`, `1F8h`-`1FFh`) reads `F7h` instead of `FFh`: data bit 3 is held low on ISA reads nobody answers. The card is a "VESA SUPER I/O Card", so its other functions are the likely cause; a sign the card is fitted, though not of the chip itself
+
+- **HardTime (build 261222.1110, TS4GCF serial hash F410B1, 33.3 MHz bus, L1 on; `HARDTIME UM82C871F UM85C418F CT9000 W83759F - TS4GCF F410B1.CSV`):** every check passed.
+
+  | JPC / JPR | Chart | 16-bit read, write | 32-bit read | 32-bit write | 16 sectors (KB/s) |
+  |---|---|---|---|---|---|
+  | 0 / 0 | 3 + 4 = 7T | 12 clk | 22 clk | 20 clk | 4,814 |
+  | 0 / 4 | 3 + 8 = 11T | 20 clk | 38 clk | 36 clk | 3,024 |
+  | 4 / 4 | 7 + 8 = 15T | 24 clk | 46 clk | 44 clk | 2,552 |
+
+  - **JPR2 counts as 8, not 4.** JPC 0 to 4 costs its 4 clocks, JPR 0 to 4 costs 8. With JPR2 as 8 and JPR3 as 4 every run fits: these three, 7/7 above (10 + 15 = 25T), and F/F and 3/3, where the swap makes no difference. Settings 8-B, with JPR3 alone of the two, haven't been run; they should take 4 clocks less than the chart.
+  - **What the card adds:** 5 clocks to a 16-bit word, 8 to a 32-bit read and 6 to a 32-bit write.
+
+### UMC UM85C418F
+
+- **HardTime (build 261222.1110, TS4GCF serial hash F410B1, 33.3 MHz bus, L1 on; `HARDTIME UM82C871F UM85C418F CT9000 W83759F - TS4GCF F410B1.CSV`):** every check passed, at the fastest setting too.
+
+  | Setting | Chart: active / cycle | 16-bit read, write | 32-bit read | 32-bit write | 16 sectors (KB/s) |
+  |---|---|---|---|---|---|
+  | 7 (fastest) | 5T / 9T | 13 clk | 24 clk | 22 clk | 4,663 |
+  | 5 | 10T / 14T | 18 clk | 34 clk | 32 clk | 3,418 |
+  | 2 | 15T / 30T | 34 clk | 66 clk | 64 clk | 1,846 |
+
+  - Each is the chart's cycle plus 4 clocks for a 16-bit word, 6 for a 32-bit read and 4 for a 32-bit write, so the chart's T is the VL-bus clock.
 
 ### VIA VT83C461
 
@@ -364,10 +443,36 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 | 500 ns | 1012 | 1840 | 2,186 | 2,048 | 0.51 |
 | 600 ns | 1133 | 2076 | 1,928 | 1,820 | 0.55 |
 - **Jumpers, cycle times:** the 600 ns setting gives the 1,129–1,133 ns per word of the earlier logs, so the card had been on 600 ns. IDETEST's estimate (data-port time less about 200 ns) is about 16, 20, 27 and 31 bus clocks for the four settings, well over the labels' 8, 13, 17 and 20 clocks at 33 MHz. 32-bit is 1.25x the 16-bit speed at 240 ns and gains less at the slower settings
-- **Bus-speed jumper in its 33 MHz position (W759F.TXT, second part):** the 240 ns and 600 ns settings both gave 1,133 ns per word (2,076 per dword, 32-bit no faster than two 16-bit cycles), 1,926 KB/s read and 1,782–1,805 write, random reads 0.54–0.55 ms, and passed verify. That is the 600 ns row above: in this position the timing jumpers made no difference on these two settings, and the card ran at its slowest. That is the opposite of what the datasheet's SP1 strap should do (more clocks for buses over 33 MHz), so on this board the jumper's labels may be the reverse of SP1. The 400 and 500 ns settings were not run in this position
+- **Bus-speed jumper in its 33 MHz position (W759F.TXT, second part):** the 240 ns and 600 ns settings both gave 1,133 ns per word (2,076 per dword, 32-bit no faster than two 16-bit cycles), 1,926 KB/s read and 1,782–1,805 write, random reads 0.54–0.55 ms, and passed verify. That is the 600 ns row above: in this position the timing jumpers made no difference on these two settings, and the card ran at its slowest. The HardTime runs below contradict that. The 400 and 500 ns settings were not run in this position
+
+- **HardTime (build 261223.1417, TS4GCF serial hash F410B1, 33.3 MHz bus, L1 on; `HARDTIME UM82C871F UM85C418F CT9000 W83759F - TS4GCF F410B1.CSV`):** IORDY on. Every check passed.
+
+  | Bus-speed jumper | Cycle | 16-bit read | 16-bit write | 32-bit read | 32-bit write | 16 sectors (KB/s) |
+  |---|---|---|---|---|---|---|
+  | 33 MHz | 240 ns | 12 clk | 11 clk | 21 clk | 21 clk | 4,645 |
+  | 50 MHz | 240 ns | 18 clk | 19 clk | 31 clk | 33 clk | 3,257 |
+  | 50 MHz | 600 ns | 33 clk | 34 clk | 64 clk | 66 clk | 1,786 |
+
+  - They fit the data sheet's strap table: 9 clocks at 33 MHz; 13 and 31 at 50 MHz. In each row a 32-bit read is the 16-bit time plus one such cycle.
+  - **The bus-speed jumper works as labelled:** the 33 MHz position is the faster one. In the W759F.TXT runs above it ran at its slowest (31 clocks) in that position, so the jumper probably wasn't where the log says.
 
 - **Bad reads (WBF-CF4.TXT):** some reads came back with bit 5 of a word set.
 - **Which setting it was on:** Douglar's card took 1129 ns per word, the same as the W83759A on mode 0 with SP1 set (31 clocks); the W759F.TXT jumper runs below show it was on the 600 ns setting.
+
+## ISA bus clock
+
+HardTime's guess at the bus (build 261223.1442, `HARDTIME GM82C711 GM82C712 DTC805 ISA - TS4GCF F410B1.CSV`), from how the drive's status register answers:
+
+| Card | Bus | Registers | The tool said | The clock |
+|---|---|---|---|---|
+| DTC 805 (registers on ISA) | 33.3 MHz | 1,232 ns | ISA about 5.5 MHz | bus / 6 = 5.55 MHz |
+| ISA IDE card | 33.3 MHz | 1,231 ns | ISA about 5.5 MHz | bus / 6 = 5.55 MHz |
+| ISA IDE card, "isaide fast" | 33.3 MHz | 675 ns | ISA about 11.1 MHz | bus / 3 = 11.1 MHz |
+| DTC 805 | 25 MHz | 1,652 ns | as slow as ISA (no clock) | bus / 6 = 4.17 MHz, below what that build looked for |
+| GM82C711 (registers on VLB) | 33.3 MHz | 491 ns | VLB or PCI about 33 MHz | 33.3 MHz |
+
+- A register read is 6 ISA clocks plus 135-210 ns in all three ISA cases, which fits an 8-bit ISA I/O cycle and backs up the clocks (the 25 MHz one is worked out that way, not measured).
+- The ISA card's data port: 750 ns a word and 2,418 KB/s at 5.55 MHz; 468 ns and 3,835 KB/s at 11.1 MHz. Every check passed at both.
 
 ## Licence
 

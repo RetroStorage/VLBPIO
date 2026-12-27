@@ -37,19 +37,48 @@ everything works but the chip part:
 
   - The report, the file test, /RAW and the tests on the ports run on any
     ATA drive at 1F0h, 170h, 1E8h or 168h.
-  - The VLB IDE controllers section finds no chip, and /PROBE exits with
-    2.
+  - The VLB IDE controllers section finds no chip, and /ATAINFO exits
+    with 2.
   - The probes still run, and some of them (class X) write to ports
-    another ISA card might use. /SAFE leaves those out; /NOPROBE runs no
-    probe at all.
-  - With /CSV, pick "ISA IDE card" from the list. With no chip timing to
+    another ISA card might use. /SAFE leaves those out; with
+    /DETECT:none no probe runs.
+  - With /CSV, pick "ISA IDE card" from the list: IDETEST then measures
+    the ISA bus's clock too (see CSV below). With no chip timing to
     read, the row gets an estimate from the data port's time.
   - On the ISA bus the data port, and so the Estimate line, usually
     reaches PIO 2 at most: that is the bus's limit, not the drive's.
-  - 8-bit XT-IDE cards (at 300h and the like) aren't on the standard
-    ports: only the file test reaches them, through DOS.
   - On an 8086 or 286 the System section stops after the CPU line: the
     rest needs a 386.
+
+8-BIT XT-IDE CARDS
+------------------
+
+An XT-IDE card isn't on the standard ports, so IDETEST needs /XTIDE to
+reach its drive: /XTIDE for a card at 300h, /XTIDE:320 for one at 320h.
+It works on any CPU, from an 8088 up.
+
+  - The mode is found by itself: compatibility (Rev 1, or a Rev 4 with
+    J1 and J2 set so) or hi-speed (Rev 2 to 4, or a Rev 1 with the "Chuck
+    mod"). It is the wiring that counts, not how the XTIDE Universal BIOS
+    is configured.
+  - The registers it looks for are the drive's, so a drive must be
+    connected. Only the port given is tried: IDETEST doesn't search for
+    the card.
+  - If no drive answers, it prints what the card's ports read. All FF means
+    nothing is on those ports. On a Rev 4 the port switches for 300h are A9
+    and A8 on, A7 to A4 off; the ROM's switches don't matter here.
+  - The report, Buffered reads, Bus Latency, /RAW and /BLANK all run on
+    the card's drive. /P:0 is its master, /P:1 its slave.
+  - No VL-bus probe runs, and there is no timing to read or set. On a 386
+    or later IDETEST times the card's registers and works out the ISA
+    clock from them.
+  - Transfers are 8-bit. "16bit xfer" is still the time for a word, which
+    is two bytes here. There is no PIO estimate: the bus and the CPU set
+    the speed.
+  - Without /XTIDE the file test still works, through DOS.
+  - XT-CF cards and other 8-bit cards with their own port layout aren't
+    supported.
+
 
 
 USAGE
@@ -65,7 +94,7 @@ USAGE
 
 Tests:
 
-  /PROBE       The report only, from System to VLB IDE controllers, with
+  /ATAINFO     The report only, from System to VLB IDE controllers, with
                the controller's timing. No test runs. The IDE ports are
                read and probed even under Windows.
   /RAW         The raw test instead of the file test: straight to the IDE
@@ -89,11 +118,25 @@ Probes:
   /SAFE        Only the probes that read, or that use the IDE ports'
                own config sequences (classes R and I), and only the
                primary and secondary channels.
-  /ONLY:name   Run only that probe. /ONLY:? lists the probes in the order
-               they run. With /PROBE it also leaves out the System, BIOS,
-               IDE controllers and Drives sections.
+  /DETECT:list Look only for these chips, with commas and no spaces
+               between them: /DETECT:promise,sis. /DETECT:? lists the
+               chips in the order IDETEST looks for them, which is always
+               the same. With /ATAINFO it also leaves out the System,
+               BIOS, IDE controllers and Drives sections.
+  /DETECT:none Look for no chip. The report and the tests run as usual.
+               Use this if the PC hangs while IDETEST looks for the chip,
+               or if another ISA card might not like the probes. With /CSV
+               it asks which card it is; /CONTROLLER skips the question.
   /NOSTOP      Keep probing after the first match.
-  /NOPROBE     Don't look for the controller: no probe runs.
+
+  /CONTROLLER:x
+               The controller is x: IDETEST looks for no chip, and x goes
+               into the CSV row. For a card you know, or one it can't
+               detect. x is a chip:
+                 2015pl  add2  adi2  cmd     holtek  lion3  opti  promise
+                 qdi     sis   umc   sis407  via     via496 vic   winbond
+               or any other text: /CONTROLLER:"DTC 805, JP1 on".
+               The chip's timing isn't read; /DETECT:x reads it.
 
 Sections and tests:
 
@@ -108,6 +151,9 @@ Sections and tests:
                Default: from /U (/U:80 is 0, /U:81 is 1).
   /U:nn        BIOS drive number (hex) for the file test's random reads
                (default 80).
+  /XTIDE[:n]   The tests on the ports run on an 8-bit XT-IDE card at port n
+               (hex, 200 to 3E0, default 300). See "8-bit XT-IDE cards".
+               Not under Windows, nor with /DETECT.
 
 Output:
 
@@ -116,23 +162,23 @@ Output:
   /PLAIN       Plain text on screen, no progress bars.
   /LOG:file    Append the report to a file (see "Log file").
   /CSV:file    Append a row of results to a CSV file (see "CSV").
-  /CONTROLLER:text, /AT:ns, /RT:ns
-               The controller's name (with its jumper setting if you
-               like), and its active and recovery times in ns, for the
-               CSV row. They replace what the probes found, and with any
-               of them given /CSV asks nothing.
+  /AT:ns, /RT:ns
+               The controller's active and recovery times in ns, for the
+               CSV row. They replace what the probe found. With either of
+               them, or /CONTROLLER, /CSV asks nothing.
 
 Examples:
 
   IDETEST                     file test on C:, 30 MB, 5 read passes
   IDETEST D 100 3             file test on D:, 100 MB, 3 read passes
   IDETEST 2 3 /RAW /P:1       raw test, 2 MB, 3 passes, primary slave
-  IDETEST /PROBE /LOG:A:P.TXT the report only, into a log
-  IDETEST /PROBE /ONLY:promise /V    one probe, every raw value
+  IDETEST /ATAINFO /LOG:A:P.TXT    the report only, into a log
+  IDETEST 2 3 /RAW /XTIDE     raw test on an XT-IDE card at 300h
+  IDETEST /ATAINFO /DETECT:promise /V    one probe, every raw value
   IDETEST /Y /RAW /LOG:A:T.TXT /CSV:A:T.CSV    a batch run
 
 The report runs straight through with no pauses. Page it with
-"IDETEST /PROBE | MORE", or keep it with /LOG.
+"IDETEST /ATAINFO | MORE", or keep it with /LOG.
 
 
 EXIT CODES (ERRORLEVEL)
@@ -147,10 +193,10 @@ EXIT CODES (ERRORLEVEL)
   5  Everything verified, but the /LOG file or the /CSV row couldn't be
      written (a full disk: one line on the screen says which).
 
-With /PROBE: 0 a known controller was found, 2 none. So a batch file can
+With /ATAINFO: 0 a known controller was found, 2 none. So a batch file can
 do:
 
-  IDETEST /PROBE
+  IDETEST /ATAINFO
   IF ERRORLEVEL 2 GOTO NONE
 
 
@@ -172,10 +218,10 @@ The sections, in order:
   8. Read/Write Tests: the write pass and the read passes.
   9. Summary.
 
-/PROBE stops after 6. The drives are read before any probe touches the
+/ATAINFO stops after 6. The drives are read before any probe touches the
 chip, so a probe that upsets the controller can't spoil the drive list.
-Under Windows (without /PROBE) sections 4-6 and the tests on the ports are
-skipped: Windows traps the disk ports.
+Under Windows (without /ATAINFO) sections 4-6 and the tests on the ports
+are skipped: Windows traps the disk ports.
 
 System
 
@@ -262,7 +308,7 @@ With /CSV, IDETEST asks which card it is (see "CSV").
 
 On a board whose chipset has its own IDE (VIA VT82C496G, SiS 85C407), the
 chipset is what gets found, even with the drive on a jumper-set card. Name
-the card with /CONTROLLER:text then.
+the card then: /CONTROLLER:"DTC 805".
 
 Buffered reads, Bus Latency, Seek Tests
 
@@ -435,7 +481,8 @@ new. The columns:
   date, time            When the run ended
   controller            The chip found (", VLBPIO level n" or ", BIOS
                         level n" added when either set it), the card picked
-                        from the list, or /CONTROLLER:text
+                        from the list, or your own text from
+                        /CONTROLLER
   active_ns,            The controller's active and recovery times in ns
   recovery_ns
   timing_source         read (from the chip), given (/AT, /RT) or
@@ -451,7 +498,7 @@ new. The columns:
   ata_command_ms        One CHECK POWER MODE command, in ms
   data_port_ns          The data port's time per 16-bit word read
   pio_looks_like        The Estimate: 0-4, 5 faster than PIO 4, -1 slower
-                        than PIO 0
+                        than PIO 0. Empty for an XT-IDE card
   seek_rnd_*_ms,        Minimum, maximum, average and median of the random
   write_*_kbs,          reads, writes and reads
   read_*_kbs
@@ -475,7 +522,7 @@ Space bar skips it:
   5 - GoldStar GM82C712         E - UMC UM85C418F
   6 - ISA IDE card              F - Winbond W83759F
   7 - Mach Speed GTK6189        G - XT IDE card
-  8 - PiC 1288A-125             H - Other
+  8 - PiC 1288A-125             H - PCI, ISA, or unknown
   9 - Promise PDC20230B
   *** Space Bar to Skip ***
 
@@ -483,6 +530,13 @@ A jumper-set card then gets questions about its jumpers, drawn as jumper
 pictures: the bus-speed jumper, then the timing jumpers. The answers go
 into the controller column, for example "DTC 805, Configured for VLB <=
 33 MHz, setting F". The other choices ask for a short note instead.
+
+For "PCI, ISA, or unknown" and "ISA IDE card" IDETEST then guesses the bus
+from how the drive's status register answers, and adds it to the column:
+"ISA about 8.3 MHz, registers 1280 ns" or "VLB or PCI about 33 MHz,
+registers 450 ns". The clock can come out a few per cent low. When no clock
+shows it only says how fast the registers are: "as slow as ISA" or "faster
+than ISA".
 
 When the chip's timing can't be read and /AT and /RT aren't given, the
 row gets an estimate from the data port's time, and timing_source says

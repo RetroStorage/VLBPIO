@@ -37,6 +37,11 @@
  * only when VLBPIO= or the VLB Edition BIOS gives their timing: they can't be
  * read, and the probe would leave them at the slowest.
  *
+ * With /LOG, when no chip was found and someone is at the keyboard, it asks
+ * which card it is and how its jumpers are set, with IDETEST's questions
+ * (common\jumpers.c). The answers go into the controller column. /NOVLB skips
+ * them too.
+ *
  * Refused: a drive's root as dest, and a dest that holds the source or lies
  * in it.
  *
@@ -58,13 +63,16 @@
 #include <i86.h>
 #include <conio.h>
 #include <ctype.h>
+#include <io.h>
 
 /* IDETEST's report code, in this object: the INT 13h owner, ROMs and shadow
  * test, CPU, clock, bus and memory, and the VL-bus card probes. */
 #define PROBE_LIB
+#define NO_XTIDE
 void it_log(const char *s) { (void)s; }		/* no text log here */
 void it_flush(void) { }
 #include "../common/probe.c"
+#include "../common/jumpers.c"		/* the cards no probe finds, and their jumper questions */
 
 #define SRC "C:\\BENCHES\\MARKS\\QUAKES"
 #define DST "C:\\TEMP"
@@ -93,7 +101,6 @@ struct dta {						/* the DOS find-first/next area */
 
 static char __far *buf;
 static unsigned bufsize;
-static char nearbuf[16384];			/* used only if DOS has no 64 KB to give */
 static unsigned long nfiles, ndirs, nbytes;
 
 static void cleanup(void);
@@ -301,7 +308,7 @@ static void usage(void)
 		   "           bus_mhz,l1_kb,mem_read_kbs,mem_write_kbs,int13_vector,\n"
 		   "           int13_handler,int13_rom,controller,active_clk,recovery_clk,\n"
 		   "           pio_level,level_from,prefetch,posted_writes,note\n"
-		   "/NOVLB     don't look for a VL-bus IDE card\n"
+		   "/NOVLB     don't look for a VL-bus IDE card or ask which one it is\n"
 		   "/Y         delete a copy an earlier run left in dest without asking\n",
 		   SRC, DST);
 }
@@ -412,15 +419,16 @@ static void system_info(void)
 	out_blank();
 }
 
-static char v_chip[64];						/* the card's chip; empty: none found */
+static char v_chip[128];					/* the card's chip, or the card picked and its
+											 * jumpers; empty: neither */
 static unsigned v_act, v_rec;				/* clocks, 0: not known */
 static int v_level = -1;
 static const char *v_from = "", *v_pf = "", *v_pw = "";
 
 /* The VL-bus IDE card, its timing and VLBPIO='s settings, shown and kept for
  * the log. A write-behind cache is flushed first: the probes use the IDE
- * ports. */
-static void card_info(void)
+ * ports. With want, a card no probe finds is asked for. */
+static void card_info(int want)
 {
 	char detail[160];
 	const char *probe, *env = getenv("VLBPIO");
@@ -479,6 +487,11 @@ static void card_info(void)
 	if (bios)
 		out_kv("BIOS level", "%d, set at POST", v_level);
 	out_blank();
+	if (!r && want && isatty(0)) {
+		pick_controller(v_chip, sizeof v_chip);
+		out_kv("Card", "%s", v_chip[0] ? v_chip : "not selected");
+		out_blank();
+	}
 }
 
 int main(int argc, char **argv)
@@ -543,7 +556,7 @@ int main(int argc, char **argv)
 
 	system_info();
 	if (!novlb)
-		card_info();
+		card_info(a_log != NULL);
 
 	/* Step 1: the dest, which is never emptied. Only a copy left by an
 	 * earlier run that stopped (the same names as in the source) is deleted,
@@ -587,14 +600,17 @@ int main(int argc, char **argv)
 	strcpy(c_dst, dst);
 	c_armed = 1;					/* from here on, fail() cleans up */
 
-	/* A 63.5 KB copy buffer outside our own data, else the 16 KB near one. */
-	if (_dos_allocmem(BIGBUF >> 4, &seg) == 0) {
-		buf = MK_FP(seg, 0);
-		bufsize = BIGBUF;
-	} else {
-		buf = (char __far *)nearbuf;
-		bufsize = sizeof nearbuf;
+	/* A 63.5 KB copy buffer outside our own data, else the largest one DOS
+	 * has, in whole sectors. */
+	r = _dos_allocmem(BIGBUF >> 4, &seg);
+	bufsize = BIGBUF;
+	if (r && seg >= 32) {				/* seg: the largest block, in paragraphs */
+		bufsize = (seg & ~31u) << 4;
+		r = _dos_allocmem(bufsize >> 4, &seg);
 	}
+	if (r)
+		fail("getting memory for", "the copy buffer", r);
+	buf = MK_FP(seg, 0);
 
 	/* Step 2, timed: start on a tick edge, end after the caches are flushed. */
 	strcpy(s, src);

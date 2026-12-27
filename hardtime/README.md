@@ -5,7 +5,7 @@ HardTime times a VL-bus IDE card's data port at every setting the card's chip ta
 **Why:** IDETEST measures one setting per run, and VLBPIO's six levels give only a few distinct settings on most chips. HardTime collects the per-setting times needed for a table of waits by chip, setting, width, direction and prefetch, from which unsampled settings can be interpolated (for 86Box's chip models among others). It also shows which cards work 32-bit and which work with prefetch.
 
 ```
-HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text] [/RESTART[:n]]
+HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text] [/RESTART[:n]] [/XTIDE[:n]]
 ```
 
 | Switch | What |
@@ -18,13 +18,14 @@ HARDTIME file.csv [controller] [/BUS:n] [/NO32] [/NOPF] [/LABEL:text] [/RESTART[
 | `/LABEL:text` | Added to the controller column |
 | `/RESTART` | Ignore an interrupted run and start from the first setting |
 | `/RESTART:n` | Ignore an interrupted run and start from run n (the CSV's `run` column), still appending to the CSV. For going back over a stretch, or past a setting that keeps hanging |
+| `/XTIDE[:n]` | Time the master on an 8-bit XT-IDE card at port n (hex, 200 to 3E0, default 300) instead of the primary channel: one run, `bits` 8, ns per byte, on any CPU from an 8088 up. The `setting` column has the card's mode, hi-speed or compatibility (`common/xtide.c`) |
 
 Exit codes: 0 done; 1 no ATA drive as primary master, or the controller asked for wasn't found and can't be set without its probe; 2 stopped with Esc, or the CSV couldn't be written; 3 any other error (usage, Windows running, no 386).
 
 ## What it does
 
 1. Finds the bus clock, the CPU (type, clock, and whether its L1 cache is off), the controller and the primary master, with VLBPIO's code. The drive must be ATA. It's set to its fastest PIO mode once (SET FEATURES), and keeps that mode for the whole run.
-2. If no chip is found, it asks which card it is, with IDETEST's list of the cards no probe finds. A jumper card then gets IDETEST's jumper questions (`common/jumpers.c`). The answers go into the controller column, for example `DTC 805, Configured for VLB <= 33 MHz, setting A`. Only the current setting is timed then: change the jumpers and run HardTime again for the next one. With stdin redirected nothing is asked, and the column reads `not detected`.
+2. If no chip is found, it asks which card it is, with IDETEST's list of the cards no probe finds. A jumper card then gets IDETEST's jumper questions (`common/jumpers.c`). The answers go into the controller column, for example `DTC 805, Configured for VLB <= 33 MHz, setting A`. Only the current setting is timed then: change the jumpers and run HardTime again for the next one. For "PCI, ISA, or unknown" and "ISA IDE card" it guesses the bus and its clock instead, from how fast the ATA status register answers (`common/busclk.c`). With stdin redirected nothing is asked, and the column reads `not detected`.
 3. Picks a test sector no partition uses: the last sector after the last partition, or the last one before the first partition, or sector 1 on a disk with no partition table. HardTime only reads it. If every sector is in a partition, sector 0 is read instead, and the Test sector line says so.
 4. Reads the test sector at the slowest setting as the reference, and the 16-sector block that starts at it (or ends at it, at the end of the disk) twice, as the multi-sector reference. If the two reads differ, the multi-sector check is left out. The block may lie in a partition: it is only read. Then it checks whether the drive takes WRITE BUFFER (E8h). Last, still at the slowest setting and once for each prefetch state, it checks whether 32-bit transfers work: 32-bit reads of the test sector, and a 32-bit WRITE BUFFER read back with READ BUFFER. A direction that moves only 16 bits per transfer is left out at every setting with that prefetch state, and a prefetch state where neither works gets 16-bit rows only. Some cards are never timed 32-bit, without the check: the ADD2 and the PiC 1288A-125 (no 32-bit transfers), the Promise PDC20230B (32-bit needs a special unlock and gains nothing), and the CMD 640 with prefetch off (its data port takes 32-bit only with read ahead on). The run screen says which.
 5. Runs every setting, slowest first, each with prefetch off and then on where the chip has a prefetch bit:

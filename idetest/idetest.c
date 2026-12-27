@@ -19,7 +19,7 @@
  * the 8253/8254 timer (0.84 us resolution). Before the tests it reports
  * the system, the BIOS, the IDE ports and drives, and the VL-bus IDE
  * controller, found with the shared probes (../common/probe.c and
- * ../common/detect.c, linked as a second object). /PROBE stops there.
+ * ../common/detect.c, linked as a second object). /ATAINFO stops there.
  *
  * Sections: System, BIOS, Environment, IDE controllers, Drives, VLB IDE
  * controllers (and the controller's timing), Buffered reads, Bus Latency,
@@ -34,15 +34,17 @@
  *
  * Usage: IDETEST [drive] [MB] [passes] [/RAW] [/BLANK] [/SINGLE] [/U:nn] [/NOSEEK]
  *                [/P:n] [/NODRIVE] [/NO32] [/NOBIOS] [/NOSYS] [/PLAIN] [/LOG:file]
- *                [/PROBE] [/SAFE] [/ONLY:name] [/NOSTOP] [/V]
- *   /PROBE    only the report, System to VLB IDE controllers: no tests.
- *             Exit code 0 = a controller was identified, 2 = none
+ *                [/ATAINFO] [/SAFE] [/DETECT:list] [/NOSTOP] [/V]
+ *   /ATAINFO  only the report, System to VLB IDE controllers: no tests.
+ *             Exit code 0 = a controller was identified, 2 = none. (Its
+ *             old name, /PROBE, still works)
  *   /SAFE     only probe classes R (read-only) and I (IDE-port config
  *             sequences), and only the primary and secondary channels.
  *             Class X probes write to non-IDE I/O ports, which another
  *             card could decode
- *   /ONLY:x   run just probe x (/ONLY:? lists them); with /PROBE, no
- *             System, BIOS or Drives sections
+ *   /DETECT:x,y  look only for these chips (/DETECT:? lists them; the old
+ *             name, /ONLY, still works); with /ATAINFO, no System, BIOS or
+ *             Drives sections. /DETECT:none: no probe runs, the rest does
  *   /NOSTOP   keep probing after the first controller is identified
  *   /NOSYS    skip the System section (CPU, clock, FSB, caches, memory)
  *   /V        verbose: what each probe does, its raw register values, the
@@ -60,7 +62,8 @@
  *   passes    number of read passes after the one write (default 5)
  *   /U:nn     BIOS drive for the file test's random read test, hex (default 80)
  *   /NOSEEK   skip the random read test
- *   /NOPROBE  don't look for the controller (no probe writes any port)
+ *   /CONTROLLER:x  the controller is x: no probe runs, and x goes into the CSV
+ *             row. A chip's name (/DETECT:? lists them) or any other text
  *   /P:n      IDE device for the drive report (0-3, default from /U)
  *   /NODRIVE  skip the Drives section and the tests on the ports before
  *             the read/write test (buffered reads, bus latency)
@@ -170,12 +173,14 @@ unsigned ip_i13_rom(void);
 unsigned ip_fsb10(void);
 void ip_ports(void);
 int ip_drives(void);
-int ip_known(const char *name);
+int ip_xtide(unsigned base);
+const char *ip_known(const char *name);
 void ip_list(void);
 int ip_vlb(const char *only, int nostop, char *chip, char *detail, const char **probe);
 int ip_timing(int show, int dev, unsigned *act, unsigned *rec, int *vplevel);
 int ip_bios_level(int sec);
 
+#include "../common/xtide.h"        /* XT-IDE cards: RG() is an ATA register's port on any card */
 #include "../common/media.c"        /* SD adapter / CompactFlash / SATA / SSD / rotating */
 
 /* ------------------------------------------------------------------ */
@@ -236,14 +241,17 @@ static int cpu_detect(void)
     return (t & 0x7000) ? 3 : 2;                /* a 286 in real mode keeps bits 12-14 clear */
 }
 
-/* 16-bit data-port transfers of n words, the fastest way this CPU has */
+/* 16-bit data-port transfers of n words, the fastest way this CPU has; on
+ * an XT-IDE card two bytes a word */
 static void in16(void far *b, unsigned port, unsigned n)
 {
-    if (cpu_cls) rep_insw(b, port, n); else loop_inw(b, port, n);
+    if (xt_base && port == xt_base) xt_in16(b, n);
+    else if (cpu_cls) rep_insw(b, port, n); else loop_inw(b, port, n);
 }
 static void out16(void far *b, unsigned port, unsigned n)
 {
-    if (cpu_cls) rep_outsw(b, port, n); else loop_outw(b, port, n);
+    if (xt_base && port == xt_base) xt_out16(b, n);
+    else if (cpu_cls) rep_outsw(b, port, n); else loop_outw(b, port, n);
 }
 
 /* ------------------------------------------------------------------ */
@@ -323,7 +331,7 @@ static double sm[3][4];                              /* min, max, avg, median: r
 static int smok[3];
 static char g_model[41], g_fw[9], g_serial[21], g_media[28];       /* from the drive report, for the CSV row */
 static int g_udma = -1;                              /* highest UDMA mode the drive has, -1 none */
-static char g_card[64], g_at[16], g_rt[16];          /* controller and timing, from the probes */
+static char g_card[112], g_at[16], g_rt[16];          /* controller and timing, from the probes */
 static int g_vplevel = -1;                           /* VLBPIO's level, if its variable names this chip */
 static unsigned g_fsb10 = 0;                         /* VL-bus clock in tenths of MHz, from the probe library */
 static int g_ctl = 0;                                /* 0 not found, 1 chip known, 2 timing known too */
@@ -615,8 +623,15 @@ static void environment(void)
 /* ------------------------------------------------------------------ */
 static unsigned id[256];
 
-static unsigned dev_base(int dev) { return dev < 2 ? 0x1F0 : 0x170; }
-static unsigned dev_ctl(int dev)  { return dev < 2 ? 0x3F6 : 0x376; }
+/* With /XTIDE devices 0 and 1 are the XT-IDE card's master and slave. */
+static unsigned dev_base(int dev) { return xt_base ? xt_base : dev < 2 ? 0x1F0 : 0x170; }
+static unsigned dev_ctl(int dev)  { return xt_base ? xt_ctl() : dev < 2 ? 0x3F6 : 0x376; }
+static const char *dev_name(int dev)
+{
+    static const char *names[4] = { "primary master", "primary slave", "secondary master", "secondary slave" };
+    if (xt_base) return dev ? "XT-IDE slave" : "XT-IDE master";
+    return names[dev];
+}
 static unsigned char dev_sel(int dev) { return (unsigned char)((dev & 1) ? 0xB0 : 0xA0); }
 
 static int wait_status(unsigned ctl, unsigned char mask, unsigned char want, unsigned ticks)
@@ -655,11 +670,11 @@ static void cmd_settle(unsigned c)
 static int dev_command(int dev, unsigned char cmd)
 {
     unsigned b = dev_base(dev), c = dev_ctl(dev);
-    outp(b + 6, dev_sel(dev));
+    outp(RG(b, 6), dev_sel(dev));
     inp(c); inp(c); inp(c); inp(c);
     if (wait_status(c, 0x40, 0x40, 18) < 0) return -1;                   /* DRDY */
-    outp(b + 2, 1); outp(b + 3, 1); outp(b + 4, 0); outp(b + 5, 0);      /* 1 sector, CHS 0/0/1 */
-    outp(b + 7, cmd);
+    outp(RG(b, 2), 1); outp(RG(b, 3), 1); outp(RG(b, 4), 0); outp(RG(b, 5), 0);      /* 1 sector, CHS 0/0/1 */
+    outp(RG(b, 7), cmd);
     inp(c); inp(c); inp(c); inp(c);
     cmd_settle(c);
     return wait_status(c, 0x08, 0x08, 182) < 0 ? -1 : 0;                  /* DRQ */
@@ -702,9 +717,9 @@ static unsigned time_sector(int dev, int dword, unsigned tries, unsigned *draine
         c1 = pit_count();
         _enable();
         if ((unsigned)(c0 - c1) < best) best = (unsigned)(c0 - c1);
-        for (left = 0; (inp(c) & 0x88) == 0x08 && left < 512; left++) inpw(b);   /* drain */
+        for (left = 0; (inp(c) & 0x88) == 0x08 && left < 512; left++) (void)xt_inw(b);   /* drain */
         if (left > *drained) *drained = left;
-        inp(b + 7);
+        inp(RG(b, 7));
     }
     return best;
 }
@@ -721,17 +736,17 @@ static unsigned time_wbuf(int dev, int dword, unsigned tries, unsigned *left)
     unsigned char far *src = (unsigned char far *)buf;
     *left = 0;
     for (k = 0; k < tries; k++) {
-        if (dev_command(dev, 0xE8)) { inp(b + 7); return 0; }
+        if (dev_command(dev, 0xE8)) { inp(RG(b, 7)); return 0; }
         _disable();
         c0 = pit_count();
         if (dword) rep_outsd(src, b, 128); else out16(src, b, 256);
         c1 = pit_count();
         _enable();
         inp(c); inp(c); inp(c); inp(c);
-        for (n = 0; (inp(c) & 0x88) == 0x08 && n < 512; n++) outpw(b, 0);   /* fill the rest */
+        for (n = 0; (inp(c) & 0x88) == 0x08 && n < 512; n++) xt_outw(b, 0);   /* fill the rest */
         if (n > *left) *left = n;
-        if (wait_status(c, 0x08, 0x00, 18) < 0) { inp(b + 7); return 0; }
-        inp(b + 7);
+        if (wait_status(c, 0x08, 0x00, 18) < 0) { inp(RG(b, 7)); return 0; }
+        inp(RG(b, 7));
         if ((unsigned)(c0 - c1) < best) best = (unsigned)(c0 - c1);
     }
     return best;
@@ -742,13 +757,14 @@ static unsigned time_wbuf(int dev, int dword, unsigned tries, unsigned *left)
 static int read_wbuf(int dev, void far *dst)
 {
     unsigned b = dev_base(dev);
-    if (dev_command(dev, 0xE4)) { inp(b + 7); return -1; }
+    if (dev_command(dev, 0xE4)) { inp(RG(b, 7)); return -1; }
     in16(dst, b, 256);
-    inp(b + 7);
+    inp(RG(b, 7));
     return 0;
 }
 
 static int io32 = 0;                    /* set by the data-port test: 1 = 32-bit data-port I/O works */
+static const char *xfer_bits(void) { return xt_base ? "8-bit" : io32 ? "32-bit" : "16-bit"; }
 static int drv_ok = 0;                  /* set by the drive report: IDENTIFY answered */
 static int is_ssd = 0;                  /* set by the drive report: flash, not a disk */
 static unsigned long drv_sectors = 0;   /* the drive's size from IDENTIFY (28-bit range) */
@@ -821,11 +837,11 @@ static void drive_report(int dev, int no32)
     int lba;
 
     if (in_windows) { drv_why = "skipped under Windows"; return; }
-    if (inp(b + 7) == 0xFF) { drv_why = "no IDE ports there"; return; }
+    if (inp(RG(b, 7)) == 0xFF) { drv_why = "no IDE ports there"; return; }
     outp(c, 0x0A);                                         /* nIEN: no IRQs while we poll */
     if (dev_command(dev, 0xEC)) { drv_why = "no answer to IDENTIFY"; outp(c, 0x08); return; }
-    for (i = 0; i < 256; i++) id[i] = inpw(b);
-    inp(b + 7);
+    for (i = 0; i < 256; i++) id[i] = xt_inw(b);
+    inp(RG(b, 7));
     drv_ok = 1;
 
     id_text(g_model, 27, 20); id_text(g_fw, 23, 4);
@@ -842,7 +858,8 @@ static void drive_report(int dev, int no32)
     if (!t16) { dp_add("16bit xfer", "could not read sector 0"); outp(c, 0x08); return; }
     ns16 = t16 * 1e9 / PIT_HZ / 256;
     dp_ns = ns16;
-    dp_add("16bit xfer", "%.0f ns/word   %.0f KB/s", ns16, 2e9 / ns16 / 1024.0);
+    dp_add("16bit xfer", "%.0f ns/word   %.0f KB/s%s", ns16, 2e9 / ns16 / 1024.0,
+           xt_base ? "   (two bytes: an 8-bit card)" : "");
 
     if (!no32 && cpu_cls < 3)
         dp_add("32bit xfer", "not tested: it needs a 386");
@@ -901,7 +918,7 @@ static void drive_report(int dev, int no32)
             }
         }
     }
-    outp(b + 6, 0xA0);
+    outp(RG(b, 6), 0xA0);
     outp(c, 0x08);                                          /* IRQs back on */
 }
 
@@ -1022,7 +1039,7 @@ static int raw_fail(int dev, unsigned i)
 {
     raw_fail_i = i;
     raw_fail_st = (unsigned char)inp(dev_ctl(dev));
-    raw_fail_er = (unsigned char)inp(dev_base(dev) + 1);
+    raw_fail_er = (unsigned char)inp(RG(dev_base(dev), 1));
     return -1;
 }
 
@@ -1036,11 +1053,11 @@ static int raw_identify(int dev)
 {
     unsigned b = dev_base(dev), c = dev_ctl(dev), i;
     unsigned long cyl;
-    if (inp(b + 7) == 0xFF) return -1;
+    if (inp(RG(b, 7)) == 0xFF) return -1;
     outp(c, 0x0A);
     if (dev_command(dev, 0xEC)) { outp(c, 0x08); return -1; }
-    for (i = 0; i < 256; i++) id[i] = inpw(b);
-    inp(b + 7);
+    for (i = 0; i < 256; i++) id[i] = xt_inw(b);
+    inp(RG(b, 7));
     outp(c, 0x08);
     raw_lba = (id[49] & 0x0200) != 0;
     raw_lba48 = raw_lba && (id[83] & 0xC400) == 0x4400;
@@ -1078,40 +1095,40 @@ static int raw_start(int dev, unsigned long lba, unsigned n, unsigned char cmd)
     unsigned b = dev_base(dev), c = dev_ctl(dev);
     unsigned char sel = dev_sel(dev);
     if (raw_lba48 && lba + n > 0x0FFFFFFFUL) {  /* past 28 bits: EXT commands */
-        outp(b + 6, sel | 0x40);
+        outp(RG(b, 6), sel | 0x40);
         io_wait(c);
         if (wait_status(c, 0x40, 0x40, 36) < 0) return -1;
-        outp(b + 2, 0);                         /* the high bytes first */
-        outp(b + 3, (unsigned char)(lba >> 24));
-        outp(b + 4, 0);
-        outp(b + 5, 0);
-        outp(b + 2, n);
-        outp(b + 3, (unsigned char)lba);
-        outp(b + 4, (unsigned char)(lba >> 8));
-        outp(b + 5, (unsigned char)(lba >> 16));
+        outp(RG(b, 2), 0);                         /* the high bytes first */
+        outp(RG(b, 3), (unsigned char)(lba >> 24));
+        outp(RG(b, 4), 0);
+        outp(RG(b, 5), 0);
+        outp(RG(b, 2), n);
+        outp(RG(b, 3), (unsigned char)lba);
+        outp(RG(b, 4), (unsigned char)(lba >> 8));
+        outp(RG(b, 5), (unsigned char)(lba >> 16));
         cmd = raw_ext(cmd);
     } else if (raw_lba) {
-        outp(b + 6, sel | 0x40 | (unsigned char)((lba >> 24) & 0x0F));
+        outp(RG(b, 6), sel | 0x40 | (unsigned char)((lba >> 24) & 0x0F));
         io_wait(c);
         if (wait_status(c, 0x40, 0x40, 36) < 0) return -1;
-        outp(b + 2, n);
-        outp(b + 3, (unsigned char)lba);
-        outp(b + 4, (unsigned char)(lba >> 8));
-        outp(b + 5, (unsigned char)(lba >> 16));
+        outp(RG(b, 2), n);
+        outp(RG(b, 3), (unsigned char)lba);
+        outp(RG(b, 4), (unsigned char)(lba >> 8));
+        outp(RG(b, 5), (unsigned char)(lba >> 16));
     } else {
         unsigned long track = (unsigned long)geo_h * geo_s;
         unsigned long cyl = lba / track;
         unsigned rem = (unsigned)(lba % track);
         if (cyl > 0xFFFFUL) return -1;
-        outp(b + 6, sel | (unsigned char)(rem / geo_s));
+        outp(RG(b, 6), sel | (unsigned char)(rem / geo_s));
         io_wait(c);
         if (wait_status(c, 0x40, 0x40, 36) < 0) return -1;
-        outp(b + 2, n);
-        outp(b + 3, (unsigned char)(rem % geo_s + 1));
-        outp(b + 4, (unsigned char)cyl);
-        outp(b + 5, (unsigned char)(cyl >> 8));
+        outp(RG(b, 2), n);
+        outp(RG(b, 3), (unsigned char)(rem % geo_s + 1));
+        outp(RG(b, 4), (unsigned char)cyl);
+        outp(RG(b, 5), (unsigned char)(cyl >> 8));
     }
-    outp(b + 7, cmd);
+    outp(RG(b, 7), cmd);
     io_wait(c);
     cmd_settle(c);
     return 0;
@@ -1129,14 +1146,14 @@ static int raw_readx(int dev, unsigned long lba, unsigned n, void *dst, unsigned
         /* Reading the Status register itself is the step ATA-1 drives wait
          * for before they go on to the next sector; the alternate status
          * used for polling doesn't count. */
-        inp(b + 7);
+        inp(RG(b, 7));
         for (k = 0; k < per && i < n; k++, i++, p += 512) {
             if (io32) rep_insd(p, b, 128); else in16(p, b, 256);
         }
         io_wait(c);
     }
     if (wait_status(c, 0x00, 0x00, 36) < 0) return raw_fail(dev, n);
-    return (inp(b + 7) & 0x21) ? raw_fail(dev, n) : 0;
+    return (inp(RG(b, 7)) & 0x21) ? raw_fail(dev, n) : 0;
 }
 
 static int raw_read(int dev, unsigned long lba, unsigned n, void *dst)
@@ -1153,14 +1170,14 @@ static int raw_writex(int dev, unsigned long lba, unsigned n, void *src, unsigne
     if (raw_start(dev, lba, n, cmd)) return raw_fail(dev, 0);
     for (i = 0; i < n; ) {
         if (wait_status(c, 0x08, 0x08, 182) < 0) return raw_fail(dev, i);
-        inp(b + 7);                             /* Status read: see raw_readx() */
+        inp(RG(b, 7));                             /* Status read: see raw_readx() */
         for (k = 0; k < per && i < n; k++, i++, p += 512) {
             if (io32) rep_outsd(p, b, 128); else out16(p, b, 256);
         }
         io_wait(c);
     }
     if (wait_status(c, 0x00, 0x00, 182) < 0) return raw_fail(dev, n);
-    return (inp(b + 7) & 0x21) ? raw_fail(dev, n) : 0;
+    return (inp(RG(b, 7)) & 0x21) ? raw_fail(dev, n) : 0;
 }
 
 /* SET MULTIPLE (C6h): n sectors per block, 0 = multiple mode off.
@@ -1170,14 +1187,14 @@ static int raw_setmult(int dev, unsigned n)
     unsigned b = dev_base(dev), c = dev_ctl(dev);
     int e;
     outp(c, 0x0A);
-    outp(b + 6, dev_sel(dev));
+    outp(RG(b, 6), dev_sel(dev));
     io_wait(c);
     if (wait_status(c, 0x40, 0x40, 36) < 0) { outp(c, 0x08); return -1; }
-    outp(b + 2, n);
-    outp(b + 7, 0xC6);
+    outp(RG(b, 2), n);
+    outp(RG(b, 7), 0xC6);
     io_wait(c);
     cmd_settle(c);
-    e = wait_status(c, 0x00, 0x00, 182) < 0 || (inp(b + 7) & 0x21);
+    e = wait_status(c, 0x00, 0x00, 182) < 0 || (inp(RG(b, 7)) & 0x21);
     outp(c, 0x08);
     return e ? -1 : 0;
 }
@@ -1186,10 +1203,10 @@ static int raw_setmult(int dev, unsigned n)
 static int raw_nodata(int dev, unsigned char cmd)
 {
     unsigned b = dev_base(dev), c = dev_ctl(dev);
-    outp(b + 6, dev_sel(dev));
+    outp(RG(b, 6), dev_sel(dev));
     io_wait(c);
     if (wait_status(c, 0x40, 0x40, 36) < 0) return -1;
-    outp(b + 7, cmd);
+    outp(RG(b, 7), cmd);
     io_wait(c);
     return wait_status(c, 0x00, 0x00, 546) < 0 ? -1 : 0;
 }
@@ -1262,15 +1279,15 @@ static int raw_cmdnd(int dev, unsigned char cmd, unsigned char f, unsigned char 
     unsigned b = dev_base(dev), c = dev_ctl(dev);
     int e;
     outp(c, 0x0A);
-    outp(b + 6, dev_sel(dev));
+    outp(RG(b, 6), dev_sel(dev));
     io_wait(c);
     if (wait_status(c, 0x40, 0x40, 36) < 0) { outp(c, 0x08); return -1; }
-    outp(b + 1, f);
-    outp(b + 2, n);
-    outp(b + 7, cmd);
+    outp(RG(b, 1), f);
+    outp(RG(b, 2), n);
+    outp(RG(b, 7), cmd);
     io_wait(c);
     cmd_settle(c);
-    e = wait_status(c, 0x00, 0x00, 182) < 0 || (inp(b + 7) & 0x21);
+    e = wait_status(c, 0x00, 0x00, 182) < 0 || (inp(RG(b, 7)) & 0x21);
     outp(c, 0x08);
     return e ? -1 : 0;
 }
@@ -1303,7 +1320,7 @@ static void raw_freeze(int dev, int off)
         return;
     }
     st = (unsigned char)inp(dev_ctl(dev));
-    er = (unsigned char)inp(dev_base(dev) + 1);
+    er = (unsigned char)inp(RG(dev_base(dev), 1));
     out_kv("Security", "SECURITY FREEZE LOCK failed (status %02Xh, error %02Xh): not frozen\n", st, er);
 }
 
@@ -1380,7 +1397,7 @@ static int raw_dmax(int dev, unsigned long lba, unsigned n, void *p0, int wr)
             s = (unsigned char)inp(0x1F9);
             if (s & (0x10 | ready)) break;
             if (*(volatile unsigned long far *)MK_FP(0x40, 0x6C) - t0 > 182) {
-                outp(b + 7, 0x02);              /* as PROMISE.SYS on a timeout */
+                outp(RG(b, 7), 0x02);              /* as PROMISE.SYS on a timeout */
                 r = raw_fail(dev, i);
                 goto out;
             }
@@ -1400,11 +1417,11 @@ static int raw_dmax(int dev, unsigned long lba, unsigned n, void *p0, int wr)
     t0 = *(volatile unsigned long far *)MK_FP(0x40, 0x6C);
     while (!(*irqf & 0x80))
         if (*(volatile unsigned long far *)MK_FP(0x40, 0x6C) - t0 > 18) { raw_dma_noirq++; break; }
-    outp(b + 7, 0x00);
-    inp(b + 7);
+    outp(RG(b, 7), 0x00);
+    inp(RG(b, 7));
     *irqf = 0;
     if (wait_status(c, 0x00, 0x00, 182) < 0 || (inp(c) & 0x21) || i < n) r = raw_fail(dev, i);
-    else outp(b + 2, 0);                        /* as PROMISE.SYS after a good transfer */
+    else outp(RG(b, 2), 0);                        /* as PROMISE.SYS after a good transfer */
 out:
     pr_pair(0);
     return r;
@@ -1450,7 +1467,7 @@ static void buffered_reads(int dev)
     bufsec = is_ssd ? 0 : id[21];
     out_blank(); out_sect("Buffered reads:");
     out_kv("Method", "from sector 0, %s transfers, %s addressing\n",
-        io32 ? "32-bit" : "16-bit", RAW_ADDR);
+        xfer_bits(), RAW_ADDR);
     outp(c, 0x0A);
     for (k = 0; k < 3; k++) {
         if (bufsec && cnt[k] > bufsec) {
@@ -1465,7 +1482,7 @@ static void buffered_reads(int dev)
         sprintf(what, "READ MULTIPLE x %u:", mult);
         buffered_line(dev, what, mult, 0xC4, mult);
     }
-    inp(dev_base(dev) + 7);
+    inp(RG(dev_base(dev), 7));
     outp(c, 0x08);
 }
 
@@ -1484,7 +1501,7 @@ static double port_ns(unsigned port)
 
 static void latency(int dev)
 {
-    unsigned b = dev_base(dev), c = dev_ctl(dev), i, done = 0;
+    unsigned b = dev_base(dev), c = dev_ctl(dev), cmd = RG(b, 7), i, done = 0;
     unsigned long t0, d, sum = 0, mn = 0xFFFFFFFFUL, spin;
     unsigned char st = 0;
 
@@ -1495,16 +1512,16 @@ static void latency(int dev)
     }
     if (!strncmp(g_pick, "Winbond W83759F", 15)) winbond_guess();
     outp(c, 0x0A);
-    outp(b + 6, dev_sel(dev));
+    outp(RG(b, 6), dev_sel(dev));
     io_wait(c);
-    sum_reg_ns = port_ns(b + 7);
+    sum_reg_ns = port_ns(RG(b, 7));
     out_kv("Reg read", "%03Xh %.0f ns, %03Xh %.0f ns; motherboard port 61h %.0f ns\n",
-        b + 7, sum_reg_ns, c, port_ns(c), port_ns(0x61));
+        RG(b, 7), sum_reg_ns, c, port_ns(c), port_ns(0x61));
 
     /* CHECK POWER MODE (E5h): no data, no media access, nothing changed */
     for (i = 0; i < 200; i++) {
         t0 = now();
-        outp(b + 7, 0xE5);
+        outp(cmd, 0xE5);
         io_wait(c);
         for (spin = 0; spin < 400000UL; spin++) { st = (unsigned char)inp(c); if (!(st & 0x80)) break; }
         d = now() - t0;
@@ -1512,7 +1529,7 @@ static void latency(int dev)
         sum += d; done++;
         if (d < mn) mn = d;
     }
-    inp(b + 7);
+    inp(RG(b, 7));
     outp(c, 0x08);
     if (!done)
         out_kv("ATA cmd", "CHECK POWER MODE (E5h) isn't accepted by this drive\n");
@@ -1695,14 +1712,13 @@ static int fat_free_run(int dev, unsigned long part, unsigned long *at, unsigned
  * -1 when there is no safe place (a message says why). */
 static int raw_setup(int dev, unsigned long mb)
 {
-    static const char *names[4] = { "primary master", "primary slave", "secondary master", "secondary slave" };
     unsigned c = dev_ctl(dev);
     unsigned long want = mb * 2048UL, free_at = 0, free_n = 0, fat_at = 0, fat_n = 0, at, n;
     union REGS r;
     int i, e;
 
     raw_dev = dev; raw_n = 0; raw_kind = 0;
-    out_kv("Test", "raw, on the IDE ports: %s (%03Xh)\n", names[dev], dev_base(dev));
+    out_kv("Test", "raw, on the IDE ports: %s (%03Xh)\n", dev_name(dev), dev_base(dev));
     if (in_windows) { out_info("Not run under Windows.\n"); return -1; }
     /* The drive report's IDENTIFY failed earlier in this run: a drive that
      * answers now and didn't then can't be trusted with a write (ADD2.TXT:
@@ -1715,7 +1731,7 @@ static int raw_setup(int dev, unsigned long mb)
     }
     if (raw_identify(dev)) { out_info("The drive doesn't answer IDENTIFY, or its geometry can't be used.\n"); return -1; }
     out_kv("Addressing", "%s; transfers: %s; drive: %lu sectors\n",
-        RAW_ADDR, io32 ? "32-bit" : "16-bit", raw_total);
+        RAW_ADDR, xfer_bits(), raw_total);
 
     outp(c, 0x0A);
     e = scan_partitions(dev, &free_at, &free_n);
@@ -1736,7 +1752,7 @@ static int raw_setup(int dev, unsigned long mb)
             }
         }
     }
-    inp(dev_base(dev) + 7);
+    inp(RG(dev_base(dev), 7));
     outp(c, 0x08);
     if (e) return -1;
 
@@ -1895,7 +1911,7 @@ static int raw_write_pass(struct pass *p)
         t0 = now() - t0;
         tw += t0;
         if (!e) sample(0, t0);
-        inp(b + 7);
+        inp(RG(b, 7));
         outp(c, 0x08);
         if (!e) bar_progress(off + BLK, raw_n, "Write", (double)(off + BLK) * 512.0 / 1024.0 / secs(tw ? tw : 1));
     }
@@ -1931,7 +1947,7 @@ static int raw_read_pass(struct pass *p)
         t0 = now() - t0;
         tr += t0;
         if (!e) sample(1, t0);
-        inp(b + 7);
+        inp(RG(b, 7));
         outp(c, 0x08);
         if (e) break;
         d = buf;
@@ -2009,7 +2025,7 @@ static void raw_seek_test(void)
         for (i = 0; i < 20; i++) if (raw_timed(1, &s)) break;
         if (i == 20) st_say("Buffered", &s, "reads of same sector");
     }
-    inp(dev_base(raw_dev) + 7);
+    inp(RG(dev_base(raw_dev), 7));
     outp(c, 0x08);
 }
 
@@ -2019,7 +2035,7 @@ static void raw_finish(void)
     if (!raw_n) return;
     outp(c, 0x0A);
     if ((id[83] & 0xD000) == 0x5000) raw_nodata(raw_dev, 0xE7);         /* FLUSH CACHE */
-    inp(dev_base(raw_dev) + 7);
+    inp(RG(dev_base(raw_dev), 7));
     outp(c, 0x08);
     raw_mult_restore();
 }
@@ -2075,7 +2091,8 @@ static void final_summary(double w_kbs, double r_kbs, int filemode)
     /* the median 32 KB read of the test */
     if (rd_n) like_note((double)rd_kbs[rd_n / 2], filemode ? "median read through DOS" : "median read");
 
-    if (like_kbs > 0) {
+    if (xt_base) ;                       /* an 8-bit card: its bus, not a PIO mode, sets the speed */
+    else if (like_kbs > 0) {
         g_like = like_pio(like_kbs);
         if (g_like >= 5)
             out_kv("Estimate", "faster than PIO 4 (based on %s)\n", like_src);
@@ -2173,7 +2190,7 @@ static void write_csv(const char *name, const char *card, const char *at, const 
     csv_text(f, g_media); fputc(',', f);
     fprintf(f, "%s,%s,%d,%lu,", filemode ? "file" : raw_dma ? (raw_dma_mode ? "raw-mwdma1" : "raw-mwdma0") : "raw",
             filemode ? "" : raw_lba ? "LBA" : "CHS",
-            filemode ? 0 : (raw_dma ? io32 == 1 : io32 != 0) ? 32 : 16, kb);
+            filemode ? 0 : xt_base ? 8 : (raw_dma ? io32 == 1 : io32 != 0) ? 32 : 16, kb);
     if (!filemode) fprintf(f, "%u", raw_mult ? raw_mult : 1);
     fputc(',', f);
     if (sum_cmd_us > 0) fprintf(f, "%.3f", sum_cmd_us / 1000.0);
@@ -2209,13 +2226,18 @@ static void controller(int dev, const char *only, int nostop, int ask)
     int vpl = -1, bpl = -1;
     const char *probe = 0;
 
-    g_ctl = ip_vlb(only, nostop, chip, detail, &probe);
+    if (only && !stricmp(only, "none")) {       /* /DETECT:none: no probe runs */
+        out_blank(); out_sect("VLB IDE controllers:");
+        out_kv("Detection", "off (/DETECT:none)\n");
+    } else
+        g_ctl = ip_vlb(only, nostop, chip, detail, &probe);
     out_level(1);
     if (!g_ctl) {
         /* For the CSV row: which card it is, from the list of the cards no
          * probe finds (and its jumpers, for the known jumper cards). */
         if (ask) {
             printf("\n");
+            bc_port = dev_base(dev) + 7;
             pick_controller(g_pick, sizeof g_pick);
             out_kv("Chip", "%s\n", g_pick[0] ? g_pick : "not selected");
         }
@@ -2259,6 +2281,25 @@ static void controller(int dev, const char *only, int nostop, int ask)
     ip_timing(1, dev, &act, &rec, &vpl);  /* the full readout, as its own section */
 }
 
+/* /XTIDE: the card is known, so no probe runs. Its bus is timed on a 386 or
+ * later (busclk.c's loops take too long for the timer on an 8088). */
+static void xt_controller(int dev)
+{
+    char bus[64];
+    out_blank(); out_sect("IDE controller:");
+    out_kv("Found", "XT-IDE card at %03Xh, %s\n", xt_base, xt_modename());
+    out_kv("Timing", "none to set: the bus and the CPU set the speed\n");
+    sprintf(g_card, "XT-IDE card at %03Xh, %s", xt_base, xt_modename());
+    if (cpu_cls == 3) {
+        outp(RG(xt_base, 6), dev_sel(dev));
+        bc_port = RG(xt_base, 7);
+        bus_guess(bus);
+        out_scr = 0; if (bus[0]) out_kv("Bus", "%s\n", bus); out_scr = 1;
+        if (bus[0]) { strcat(g_card, ", "); strcat(g_card, bus); }
+    }
+    g_ctl = 1;
+}
+
 /* ------------------------------------------------------------------ */
 static void usage(void)
 {
@@ -2267,7 +2308,7 @@ static void usage(void)
            "  writes a file through DOS on 'drive' (default C), reads it back and checks\n"
            "  it. MB: the file size (default 30; with /RAW the test area, default 8).\n"
            "  passes: reads (default 5)\n"
-           "  /PROBE   the report only, no tests (exit code 0 found, 2 no controller)\n"
+           "  /ATAINFO the report only, no tests (exit code 0 found, 2 no controller)\n"
            "  /RAW     the raw test: straight to the IDE ports, into unpartitioned space or\n"
            "           free FAT16 clusters. No file system structure is written\n"
            "  /BLANK   the raw test, and a disk with no partition table may be written\n"
@@ -2275,14 +2316,16 @@ static void usage(void)
            "  /DMA:ON|OFF  multiword DMA in the raw test on a PDC20630 (default OFF)\n"
            "  /NOFREEZE  no SECURITY FREEZE LOCK before the write test\n"
            "  /SAFE    probe classes R and I only, primary and secondary channels only\n"
-           "  /ONLY:x  probe x only (/ONLY:? lists them)  /NOSTOP  go on after a match\n"
-           "  /NOPROBE no probes  /NOSYS  no System section  /NOBIOS  no BIOS section\n"
+           "  /DETECT:x,y  look only for these chips; /DETECT:none for none, :? lists them\n"
+           "  /CONTROLLER:x  it is x (a chip in /DETECT:? or any text): no detection\n"
+           "  /NOSTOP  go on after a match   /NOSYS, /NOBIOS  leave out that section\n"
            "  /NODRIVE no Drives section or port tests  /NO32  no 32-bit data-port test\n"           "  /NOSEEK  no random reads   /U:nn  BIOS drive for them, hex (default 80)\n"
            "  /P:n     device on the ports: 0-1 primary, 2-3 secondary (default from /U)\n"
+           "  /XTIDE[:n]  test the 8-bit XT-IDE card at port n, hex (default 300); /P:0-1\n"
            "  /PLAIN   no progress bars  /V  verbose: probe steps, registers, IDENTIFY\n"
            "  /LOG:f   append the report to file f\n"
            "  /CSV:f   append a row of results to CSV file f. What the probes can't tell\n"
-           "           is asked for, or given with /CONTROLLER:text /AT:ns /RT:ns\n");
+           "           is asked for, or given with /CONTROLLER:x /AT:ns /RT:ns\n");
 }
 
 int main(int argc, char **argv)
@@ -2290,10 +2333,11 @@ int main(int argc, char **argv)
     char drive = 'C';
     unsigned long mb = 30, passes = 5, chunks, p, total_bad = 0;
     unsigned unit = 0x80;
-    int noseek = 0, noprobe = 0, nodrive = 0, no32 = 0, nobios = 0, dev = -1, npos = 0, i, failed = 0;
+    int bad_name = 0, none = 0, noseek = 0, nodrive = 0, no32 = 0, nobios = 0, dev = -1, npos = 0, i, failed = 0;
     int filemode = 1, mb_given = 0, yes = 0, single = 0, dmaon = 0, nofreeze = 0;
+    unsigned xtide = 0;
     int probe_only = 0, safe = 0, nostop = 0, nosys = 0, verb = 0, ports;
-    const char *only = 0;
+    const char *only = 0;                       /* /DETECT's probes */
     const char *csvname = 0;
     char card[128], atime[16], rtime[16];
     int card_given = 0;
@@ -2317,13 +2361,13 @@ int main(int argc, char **argv)
             if (!stricmp(a, "NOSEEK")) noseek = 1;
             else if (!stricmp(a, "BLANK")) { blank_ok = 1; filemode = 0; }
             else if (!stricmp(a, "RAW")) filemode = 0;
-            else if (!stricmp(a, "PROBE")) probe_only = 1;
+            else if (!stricmp(a, "ATAINFO") || !stricmp(a, "PROBE")) probe_only = 1;
             else if (!stricmp(a, "SAFE")) safe = 1;
             else if (!stricmp(a, "NOSTOP")) nostop = 1;
             else if (!stricmp(a, "NOSYS")) nosys = 1;
             else if (!stricmp(a, "V")) verb = 1;
+            else if (!strnicmp(a, "DETECT:", 7) && a[7]) only = a + 7;
             else if (!strnicmp(a, "ONLY:", 5) && a[5]) only = a + 5;
-            else if (!stricmp(a, "NOPROBE")) noprobe = 1;
             else if (!stricmp(a, "NODRIVE") || !stricmp(a, "NODRIVES")) nodrive = 1;
             else if (!stricmp(a, "NO32")) no32 = 1;
             else if (!stricmp(a, "NOBIOS")) nobios = 1;
@@ -2340,6 +2384,8 @@ int main(int argc, char **argv)
             else if (!strnicmp(a, "AT:", 3)) { strncpy(atime, a + 3, sizeof atime - 1); atime[sizeof atime - 1] = 0; card_given = 1; }
             else if (!strnicmp(a, "RT:", 3)) { strncpy(rtime, a + 3, sizeof rtime - 1); rtime[sizeof rtime - 1] = 0; card_given = 1; }
             else if (!strnicmp(a, "P:", 2) && a[2] >= '0' && a[2] <= '3' && !a[3]) dev = a[2] - '0';
+            else if (!stricmp(a, "XTIDE")) xtide = 0x300;
+            else if (!strnicmp(a, "XTIDE:", 6) && a[6]) xtide = (unsigned)strtoul(a + 6, 0, 16);
             else if (!strnicmp(a, "U:", 2)) unit = (unsigned)strtoul(a + 2, 0, 16);
             else { usage(); return 1; }
         } else if (npos == 0 && isalpha((unsigned char)a[0]) && (!a[1] || (a[1] == ':' && !a[2]))) {
@@ -2350,13 +2396,42 @@ int main(int argc, char **argv)
             passes = strtoul(a, 0, 10); npos = 3;
         } else { usage(); return 1; }
     }
-    if (only && !ip_known(only)) {
-        if (strcmp(only, "?")) printf("No probe called %s. ", only);
+    if (only && !stricmp(only, "none")) { none = 1; only = 0; }  /* the whole report, but no probe */
+    if (only) {                         /* each name in the list must be a probe's */
+        const char *l = only;
+        unsigned k;
+        for (text[0] = 0; *l; l += k, l += *l != 0) {
+            k = strcspn(l, ",");
+            sprintf(text, "%.*s", k < 32 ? (int)k : 32, l);
+            if (!ip_known(text)) break;
+        }
+        if (*l || !text[0]) bad_name = 1;
+    }
+    if (bad_name) {
+        if (strcmp(only, "?")) printf("No probe called \"%s\". ", text);
         printf("The probes, in the order they run (class R read-only, I IDE-port config\n"
                "sequence, X writes non-IDE ports):\n");
         ip_list();
+        printf("Or /DETECT:none, to look for no chip.\n");
         return 1;
     }
+    if (xtide) {
+        if (xtide < 0x200 || xtide > 0x3E0 || (xtide & 0x0F)) {
+            printf("/XTIDE:%X: the card's port is 200 to 3E0, in steps of 10 (hex).\n", xtide);
+            return 1;
+        }
+        if (only || dev > 1) { printf("/XTIDE doesn't go with %s.\n", only ? "/DETECT: no probe runs" : "/P:2 or /P:3: the card has one channel"); return 1; }
+        if (windows_running()) { printf("Windows is running: /XTIDE needs plain DOS.\n"); return 1; }
+        if (!ip_xtide(xtide)) {
+            printf("No drive answers on an XT-IDE card at %03Xh.\n", xtide);
+            xt_why(xtide);
+            return 1;
+        }
+        no32 = 1;
+    }
+    /* /CONTROLLER:x says which card it is, so no probe runs (unless /DETECT asks
+     * for one). A chip's short name stands for its full one. */
+    if (card[0] && ip_known(card)) strcpy(card, ip_known(card));
     if (probe_only) filemode = 1;               /* no test: no drive letter or raw-test checks */
     if (!probe_only && !filemode && windows_running()) {
         printf("Windows is running: the raw test isn't possible. Run IDETEST without /RAW or\n"
@@ -2420,8 +2495,8 @@ int main(int argc, char **argv)
     ip_setup(verb, safe);
 
     /* The report: System, BIOS, Environment, IDE controllers, Drives, VLB
-     * IDE controllers. With /PROBE /ONLY:x only the probe runs. The ports
-     * aren't touched under Windows, except with /PROBE (a probe report is
+     * IDE controllers. With /ATAINFO /DETECT:x only the probe runs. The ports
+     * aren't touched under Windows, except with /ATAINFO (a probe report is
      * still wanted there). */
     if (!nosys && !(probe_only && only)) ip_system();
     if (!nobios && !(probe_only && only)) ip_bios();
@@ -2433,8 +2508,12 @@ int main(int argc, char **argv)
         if (!nodrive) ip_drives();
     }
     if (ports) g_fsb10 = ip_fsb10();
-    if (ports && !noprobe)
-        controller(dev, only, nostop, csvname && !card_given && isatty(0) && !probe_only);
+    if (xt_base) xt_controller(dev);
+    else if (ports && card[0] && !only) {
+        out_blank(); out_sect("VLB IDE controllers:");
+        out_kv("Named", "%s: from /CONTROLLER, so no probe ran\n", card);
+    } else if (ports)
+        controller(dev, none ? "none" : only, nostop, csvname && !card_given && isatty(0) && !probe_only);
     if (probe_only) {
         out_blank();
         out_level(0);
@@ -2451,9 +2530,8 @@ int main(int argc, char **argv)
         drive_report(dev, no32);
         if (drv_ok && !in_windows) { buffered_reads(dev); latency(dev); }
         else if (drv_why) {
-            static const char *names[4] = { "primary master", "primary slave", "secondary master", "secondary slave" };
             out_blank(); out_level(0);
-            out_info("No tests on the ports: the %s (%03Xh) %s.", names[dev], dev_base(dev),
+            out_info("No tests on the ports: the %s (%03Xh) %s.", dev_name(dev), dev_base(dev),
                 !strcmp(drv_why, "skipped under Windows") ? "is skipped under Windows" : drv_why);
         }
     }
@@ -2528,7 +2606,7 @@ int main(int argc, char **argv)
 
     final_summary(wspeed, done ? rsum / done : 0, filemode);
     if (csvname) {
-        /* /CONTROLLER, /AT and /RT win; then what the probes found, or the
+        /* /CONTROLLER's text, /AT and /RT win; then what the probes found, or the
          * card picked from the list; times still missing are estimated. */
         unsigned ea = 0, er = 0;
         const char *src = "given";
@@ -2537,7 +2615,7 @@ int main(int argc, char **argv)
         if (!atime[0] && !rtime[0] && g_ctl == 2 && g_at[0]) { strcpy(atime, g_at); strcpy(rtime, g_rt); src = "read"; }
         if (dp_ns > 0) est_timing(dp_ns, &ea, &er);
         if (!atime[0] && !rtime[0]) {
-            if (dp_ns > 0) { sprintf(atime, "%u", ea); sprintf(rtime, "%u", er); src = "estimated"; }
+            if (dp_ns > 0 && !xt_base) { sprintf(atime, "%u", ea); sprintf(rtime, "%u", er); src = "estimated"; }
             else src = "";
         } else {        /* keep the digits: the column is ns */
             char *p, *q;

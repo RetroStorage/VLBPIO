@@ -250,7 +250,11 @@ static int probe_opti(char *detail)
  * when VLBPIO's byte is known, the probe finishes the driver's sequence
  * with it, as VLBPIO writes it, and puts the third and fourth bytes back
  * as the chip reads them. Without VLBPIO's byte, on the VLB Edition of
- * MR BIOS, the byte the BIOS wrote at POST is used the same way (vb_sis). */
+ * MR BIOS, the byte the BIOS wrote at POST is used the same way (vb_sis).
+ * With neither, a read of 1F7h ends the sequence before 1F2h is put back:
+ * else the chip takes the old sector count as byte 1, the wait states, and
+ * the next handshake (sis_sec_on) starts in the middle of this one. Seen in
+ * 86Box; that a read ends it on the real chip isn't confirmed. */
 static int probe_sis(char *detail)
 {
     /* rd[]: every 1F2h read after the handshake, in order, for /V: the
@@ -278,6 +282,7 @@ static int probe_sis(char *detail)
         rd[nrd++] = IN(0x1F2); rd[nrd++] = IN(0x1F2); rd[nrd++] = v = IN(0x1F2);
         OUT(0x1F2, v);                                 /* 4. as read */
     }
+    if (r == 0xD3 && !sis_kept) (void)IN(0x1F7);   /* no setting known: end the sequence */
     STI();
     OUT(0x1F2, s2);
     V(("1F2h after the unlock and F3h written = %02Xh\n", r));
@@ -792,6 +797,9 @@ static void ide_scan(void)
         if (r2 == 0x55 && r3 == 0xAA) len += sprintf(list + len, "%s%03Xh", n++ ? ", " : "", b);
     }
     if (n) out_kv("Found at", "%s", list);
+#ifndef NO_XTIDE
+    else if (xt_base) ;                 /* the XT-IDE card's line follows */
+#endif
     else   out_info("No active IDE controllers found");
 }
 

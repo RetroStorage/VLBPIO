@@ -8,6 +8,8 @@
  * IDETEST asks them for its CSV row, HardTime for its controller column.
  * Needs <conio.h> (kbhit, getch), <stdio.h>, <string.h>, <ctype.h>. */
 
+#include "busclk.c"                      /* the bus of an unknown card, from its register timing */
+
 /* A line typed at a prompt, without its end of line and trailing spaces. */
 static void ask(const char *q, char *out, int max)
 {
@@ -20,14 +22,14 @@ static void ask(const char *q, char *out, int max)
 }
 
 /* The cards no probe can find (docs/CHIP-LIST.md: jumper-configured and
- * no configuration), then the kinds of card that aren't VL-bus chips. */
-static const char *const nodetect[] = {          /* alphabetical, Other last */
+ * no configuration), and the kinds of card that aren't VL-bus chips. */
+static const char *const nodetect[] = {          /* alphabetical, the unknown one last */
     "Chaintech CT9000", "Discrete logic (no chip)", "DTC 805",
     "GoldStar GM82C711", "GoldStar GM82C712", "ISA IDE card",
     "Mach Speed GTK6189", "PiC 1288A-125",
     "Promise PDC20230B", "QDI Vision 5500", "Tans TS8310", "Tans TS8310A",
     "UMC UM82C871F", "UMC UM85C418F", "Winbond W83759F", "XT IDE card",
-    "Other", 0 };
+    "PCI, ISA, or unknown", 0 };
 
 /* The jumper questions for the jumper-set cards above, one key each
  * (docs/CHIP-LIST.md has the tables these come from). rec goes into the
@@ -36,40 +38,43 @@ static const char *const nodetect[] = {          /* alphabetical, Other last */
 struct jopt { char key; const char *rec, *info; };
 struct jq { const char *card, *name, *title, *foot; const struct jopt *opt; };
 
-/* The Chaintech CT9000 speed jumpers JP3 and JP4, drawn in code page 437
- * like the Promise PDC20230B below, lying flat with pin 1 on the left: a
- * block for a pin under a jumper cap and a dot for a bare pin. Mode 3 is the fastest,
- * 240 ns; Mode 0 the slowest, 600 ns. The time is logged with the mode. */
+/* The Chaintech CT9000's jumpers, all 3-pin and lying flat, drawn in code
+ * page 437 with pin 1 on the left: a block for a pin under a jumper cap and
+ * a dot for a bare pin. JP2, JP3 and JP4 are one block: JP2 is the VL-bus
+ * speed (pins 1&2 for 33 MHz or slower, 2&3 for 40 or 50 MHz), JP3 and JP4
+ * the mode, 0 (600 ns) to 3 (240 ns). JP6, apart from them, is IOCHRDY (pins
+ * 1&2 on, 2&3 off). Logged as "IORDY on, Configured for VLB <= 33 MHz, speed
+ * Mode 3 (240ns)". */
 #define CT_J "\xDB"
 #define CT_P "\xF9"
-#define CT_CELL(a, b) "\xB3 " a " " b " \xB3"
-#define CT_ROW(a, b, c, d, e, f, g, h) \
-    CT_CELL(a, b) "    " CT_CELL(c, d) "    " CT_CELL(e, f) "    " CT_CELL(g, h)
+#define CT_12 "\xB3 \xDB\xDB\xF9 \xB3"
+#define CT_23 "\xB3 \xF9\xDB\xDB \xB3"
+#define CT_ROW(a, b, c, d) a "    " b "    " c "    " d "\n"
+#define CT_MODES \
+    "  JP3     " CT_ROW(CT_23, CT_23, CT_12, CT_12) \
+    "  JP4     " CT_ROW(CT_23, CT_12, CT_23, CT_12) \
+    "           Mode 0     Mode 1     Mode 2     Mode 3\n" \
+    "           600ns      500ns      383ns      240ns"
 static const char t_ct[] =
-    "Speed jumpers:\n"
-    "  Select     3          2          1          0\n"
-    "          Fastest                          Slowest\n"
-    "  JP3       \xDB\xDB\xF9        \xDB\xDB\xF9        \xF9\xDB\xDB        \xF9\xDB\xDB\n"
-    "  JP4       \xDB\xDB\xF9        \xF9\xDB\xDB        \xDB\xDB\xF9        \xF9\xDB\xDB\n"
-    "           240ns      383ns      500ns      600ns";
-static const struct jopt o_ct[] = { { '3', "Mode 3 (240ns)", "=" }, { '2', "Mode 2 (383ns)", "=" }, { '1', "Mode 1 (500ns)", "=" }, { '0', "Mode 0 (600ns)", "=" }, { 0 } };
-/* JP2 (the VL-bus speed: pins 1&2 for 33 MHz or slower, 2&3 for 40 or
- * 50 MHz), a vertical 3-pin jumper, and JP5 (IOCHRDY: pins 1&2 on, 2&3
- * off), a horizontal one drawn with pin 1 on the left. The answer is
- * logged as "IORDY on, Configured for VLB <= 33 MHz" and so on, the
- * same bus-speed wording the other cards use. */
-static const char t_ctb[] =
-    "Bus jumpers:\n"
-    "  Select     0          1          2          3\n"
-    "          JP2 JP5    JP2 JP5    JP2 JP5    JP2 JP5\n"
-    "  Pin 1    \xDB          \xDB          \xF9          \xF9\n"
-    "  Pin 2    \xDB  \xDB\xDB\xF9     \xDB  \xF9\xDB\xDB     \xDB  \xDB\xDB\xF9     \xDB  \xF9\xDB\xDB\n"
-    "  Pin 3    \xF9          \xF9          \xDB          \xDB\n"
-    "          \xFBIORDY     -IORDY     \xFBIORDY     -IORDY\n"
-    "          Bus <=33   Bus <=33   Bus >=40   Bus >=40";
-static const struct jopt o_ctb[] = {
-    { '0', "on, Configured for VLB <= 33 MHz", "=" }, { '1', "off, Configured for VLB <= 33 MHz", "=" },
-    { '2', "on, Configured for VLB > 33 MHz", "=" },  { '3', "off, Configured for VLB > 33 MHz", "=" }, { 0 } };
+    "Bus speed (JP2) and mode (JP3, JP4), slowest first:\n"
+    "  33 MHz      0          1          2          3\n"
+    "  JP2     " CT_ROW(CT_12, CT_12, CT_12, CT_12)
+    CT_MODES "\n"
+    "\n"
+    "  50 MHz      4          5          6          7\n"
+    "  JP2     " CT_ROW(CT_23, CT_23, CT_23, CT_23)
+    CT_MODES;
+static const struct jopt o_ct[] = {
+    { '0', "<= 33 MHz, speed Mode 0 (600ns)", "=" }, { '1', "<= 33 MHz, speed Mode 1 (500ns)", "=" },
+    { '2', "<= 33 MHz, speed Mode 2 (383ns)", "=" }, { '3', "<= 33 MHz, speed Mode 3 (240ns)", "=" },
+    { '4', "> 33 MHz, speed Mode 0 (600ns)", "=" },  { '5', "> 33 MHz, speed Mode 1 (500ns)", "=" },
+    { '6', "> 33 MHz, speed Mode 2 (383ns)", "=" },  { '7', "> 33 MHz, speed Mode 3 (240ns)", "=" }, { 0 } };
+static const char t_cti[] =
+    "IORDY jumper (JP6, apart from the others):\n"
+    "  Select      0          1\n"
+    "  JP6     " CT_12 "    " CT_23 "\n"
+    "           \xFBIORDY     -IORDY";
+static const struct jopt o_onoff[] = { { '0', "on", "=" }, { '1', "off", "=" }, { 0 } };
 /* The DTC 805's jumpers, drawn like the CT9000's, lying flat with pin 1 on
  * the left. W5 (pins 1&2 for a 33 MHz bus or slower, 2&3 over 33 MHz),
  * then the setting: W4 W1 W2 W3 as a 4-bit number, W4 the high bit, pins
@@ -108,14 +113,15 @@ static const struct jopt o_dtc[] = {
     { 'C', "C", "=" }, { 'D', "D", "=" }, { 'E', "E", "=" }, { 'F', "F", "=" }, { 0 } };
 /* The GoldStar GM82C711/712 speed jumpers: JP2 JP3 JP4 as a 3-bit
  * number, JP2 the high bit, pins 1&2 = 1. 0 is the fastest. Drawn like
- * the DTC 805's, lying flat with pin 1 on the left, slowest first. */
+ * the DTC 805's, lying flat with pin 1 on the left, slowest first, and in
+ * the card's order: JP4 on top, JP2 at the bottom. */
 static const char t_gs[] =
     "Speed jumpers:\n"
     "  Select   7     6     5     4     3     2     1     0\n"
     "        Slowest                                   Fastest\n"
-    "  JP2   " DT1 DT1 DT1 DT1 DT0 DT0 DT0 DT0 "\n"
+    "  JP4   " DT1 DT0 DT1 DT0 DT1 DT0 DT1 DT0 "\n"
     "  JP3   " DT1 DT1 DT0 DT0 DT1 DT1 DT0 DT0 "\n"
-    "  JP4   " DT1 DT0 DT1 DT0 DT1 DT0 DT1 DT0;
+    "  JP2   " DT1 DT1 DT1 DT1 DT0 DT0 DT0 DT0;
 static const struct jopt o_gs[] = {
     { '7', "7", "=" }, { '6', "6", "=" }, { '5', "5", "=" }, { '4', "4", "=" },
     { '3', "3", "=" }, { '2', "2", "=" }, { '1', "1", "=" }, { '0', "0", "=" }, { 0 } };
@@ -143,8 +149,8 @@ static const char t_pics[] =
     "  JP12  " PC_ROW(PC_12, PC_23, PC_12, PC_23) "\n"
     "        Fast                       Slow";
 static const struct jopt o_pics[] = { { '0', "0", "=" }, { '1', "1", "=" }, { '2', "2", "=" }, { '3', "3", "=" }, { 0 } };
-/* The Winbond W83759F card's jumpers. JP4 is a 2-pin jumper (closed =
- * IOCHRDY on) away from JP1. JP1-3, JP1-4 and JP1-5 are three upright
+/* The Winbond W83759F card's jumpers. JP4 is an upright 2-pin jumper
+ * (closed = IOCHRDY on) away from JP1. JP1-3, JP1-4 and JP1-5 are three upright
  * 3-pin jumpers side by side, drawn as one block with pin 1 at the top:
  * JP1-3 is the bus speed (pins 1&2 for 50 MHz, 2&3 for 33 MHz), JP1-4 and
  * JP1-5 the cycle time. The answers are logged as "IORDY on, Configured
@@ -154,10 +160,10 @@ static const struct jopt o_pics[] = { { '0', "0", "=" }, { '1', "1", "=" }, { '2
 #define WB_ROW(a, b, c, d) a "    " b "    " c "    " d
 static const char t_wbi[] =
     "IORDY jumper (JP4, 2 pins, away from JP1):\n"
-    "  Select     0          1\n"
-    "  JP4      " PC_C2 "      " PC_O2 "\n"
-    "          \xFBIORDY     -IORDY";
-static const struct jopt o_wbi[] = { { '0', "on", "=" }, { '1', "off", "=" }, { 0 } };
+    "  Select      0          1\n"
+    "  Pin 1     \xB3 " CT_J " \xB3      \xB3 " CT_P " \xB3\n"
+    "  Pin 2     \xB3 " CT_J " \xB3      \xB3 " CT_P " \xB3\n"
+    "           \xFBIORDY     -IORDY";
 #define WB_HEAD "  JP1-      3 4 5        3 4 5        3 4 5        3 4 5\n"
 #define WB_TIME "           600ns        500ns        400ns        240ns"
 static const char t_wbc[] =
@@ -272,8 +278,8 @@ static const struct jopt o_wb[] = {
     { '6', "> 33 MHz, cycle 400 ns", "=" },  { '7', "> 33 MHz, cycle 240 ns", "=" }, { 0 } };
 
 static const struct jq jumpq[] = {
-    { "Chaintech CT9000", "IORDY", t_ctb, 0, o_ctb },
-    { "Chaintech CT9000", "speed", t_ct, 0, o_ct },
+    { "Chaintech CT9000", "Configured for VLB", t_ct, 0, o_ct },
+    { "Chaintech CT9000", "IORDY", t_cti, 0, o_onoff },
     { "DTC 805", "Configured for VLB", t_dtcw, 0, o_dtcw },
     { "DTC 805", "setting", t_dtc, "  * estimated: 0, D and E aren't in the card's list", o_dtc },
     { "GoldStar GM82C711", "setting", t_gs, 0, o_gs },
@@ -284,7 +290,7 @@ static const struct jq jumpq[] = {
     { "UMC UM82C871F", "JPC", t_jpc, 0, o_jpc },
     { "UMC UM82C871F", "JPR", t_jpr, 0, o_jpr },
     { "UMC UM85C418F", "JP1", t_418, 0, o_418 },
-    { "Winbond W83759F", "IORDY", t_wbi, 0, o_wbi },
+    { "Winbond W83759F", "IORDY", t_wbi, 0, o_onoff },
     { "Winbond W83759F", "Configured for VLB", t_wbc, 0, o_wb },
     { 0 } };
 
@@ -339,12 +345,13 @@ static int pick_key(int i) { return i < 9 ? '1' + i : 'A' + i - 9; }
 
 /* The card, for the CSV row, from the list of the cards no probe finds, in
  * two columns: 1-9 down the left, A on down the right. One key; Space
- * skips. Then a known jumper card's own questions, or a short note. */
+ * skips. Then a known jumper card's own questions, or a short note. For an
+ * ISA or unknown card its bus is then guessed from the ATA registers. */
 static void pick_controller(char *out, int max)
 {
-    char j[32];
+    char j[32], bus[64];
     const struct jq *q;
-    int n, i, r, k, ch, known = 0;
+    int n, i, r, k, ch, known = 0, base;
     for (n = 0; nodetect[n]; n++) ;
     printf("  Select a controller from this list for logging purposes:\n");
     for (r = 0; r < 9 || 9 + r < n; r++) {
@@ -362,22 +369,32 @@ static void pick_controller(char *out, int max)
         if (i < n) break;
     }
     printf("  Controller: %s\n", nodetect[i]);
-    if (!nodetect[i + 1]) {                     /* the last one: Other */
-        ask("  Its name: ", out, max);
-        if (!out[0]) strcpy(out, "Other");
+    if (!nodetect[i + 1]) {                     /* the last one: unknown */
+        ask("  Its name (Enter skips): ", out, max);
+        if (!out[0]) strcpy(out, nodetect[i]);
+        known = 1;                              /* no short note as well */
     } else {
         strncpy(out, nodetect[i], max - 1);
         out[max - 1] = 0;
     }
+    base = (int)strlen(out);
     for (q = jumpq; q->card; q++) {             /* a known jumper card: its own questions */
         if (strcmp(nodetect[i], q->card)) continue;   /* not out: the answers are added to it */
         known = 1;
         if ((k = ask_jumper(q)) < 0) continue;
         if ((int)(strlen(out) + strlen(q->name) + strlen(q->opt[k].rec) + 4) < max) {
-            strcat(out, ", "); strcat(out, q->name); strcat(out, " "); strcat(out, q->opt[k].rec);
+            char rest[128];                     /* IORDY goes right after the card, whenever asked */
+            int at = strcmp(q->name, "IORDY") ? (int)strlen(out) : base;
+            strcpy(rest, out + at);
+            sprintf(out + at, ", %s %s%s", q->name, q->opt[k].rec, rest);
         }
     }
-    if (known) return;
-    ask("  Short note (Enter skips): ", j, sizeof j);   /* any other card */
-    if (j[0] && (int)(strlen(out) + strlen(j) + 3) < max) { strcat(out, ", "); strcat(out, j); }
+    if (!known) {                              /* any other card */
+        ask("  Short note (Enter skips): ", j, sizeof j);
+        if (j[0] && (int)(strlen(out) + strlen(j) + 3) < max) { strcat(out, ", "); strcat(out, j); }
+    }
+    if (!nodetect[i + 1] || !strcmp(nodetect[i], "ISA IDE card")) {
+        bus_guess(bus);
+        if (bus[0] && (int)(strlen(out) + strlen(bus) + 3) < max) { strcat(out, ", "); strcat(out, bus); }
+    }
 }
