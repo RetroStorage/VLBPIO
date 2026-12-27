@@ -952,7 +952,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Notes:** 83C601 has newer fab dates than the 83C611.
 - **Other names:** Might also work as a PCI controller PCI ID `1039:0601`
 - **Detection, timing registers and VLBPIO:** as the SiS 83C611: one probe (`sis`) and one setter cover both.
-- **Prefetch:** the bit is the 83C611's; this chip's own drivers have no prompt for it. With it on the machine locked up.
+- **Prefetch:** gives about a 10% to 30% performance increase but intermittently crashes at the fastest wait states. The bit is the 83C611's; this chip's own drivers have no prompt for it.
 
 ### SIS 83C611
 
@@ -961,7 +961,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **Fastest mode:** PIO-3
 - **IORDY:** Yes
 - **Config method:** Software
-- **Notes:** Older than the 83C601
+- **Notes:** Older than the 83C601, and slightly slower: with prefetch off on both, a 32-bit read takes 2 clocks more at the same wait state (1 more at wait state 0)
 - **Other names:** Driver banner says "VL/PCI-IDE"; the PCI check is unused
 - **Detection:** probe run 10 of 16.
   - **Unlock:** with interrupts off and nothing in between, read `1F3h`, then `1F2h` four times.
@@ -981,7 +981,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 
 - A wait state is 2 clocks a cycle, from about 8 clocks at wait state 0 (32-bit reads), at 25 and 33.3 MHz alike. The 83C611 adds 4 clocks to a 32-bit read, the 83C601 about 2.
 - **At power-on** both chips run at the 83C611's wait state 7: 832 ns a word, 1,480 ns a dword and about 2,670 KB/s at 33.3 MHz. The 83C601 gets 2 clocks a dword faster once wait state 7 is written to it.
-- **Prefetch:** the bit changes nothing on this chip, and every setting works with it on.
+- **Prefetch:** gives no performance increase, but causes no trouble either: it was stable at every wait state, the fastest too.
 - **Readback:** the timing can't be read: byte 1 read `FFh` right after `71h` was written, on both chips. IDETEST shows the byte VLBPIO left, or the VLB Edition's. The other bytes do read back, and each `1F2h` read after the first shows the next byte's register. In one run on each chip, byte 2 kept a low digit of its own, 1 on the 83C601 and 3 on the 83C611, and byte 3 was `00h` and `0Ch` before it was set. Whether that marks the chip, or a strap on the card, isn't known. `VLBPIO /V` logs every read.
 - **How VLBPIO sets it:**
   - Byte 1: `70h` + n, the secondary at 7 and the primary at 7, 4, 3, 2, 1, 0 for levels 0–5: an even spread, not a calculation.
