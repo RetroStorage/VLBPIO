@@ -40,8 +40,11 @@ For each port and card number n:
    register `0Fh` still `08h`-`0Fh` after writing `FFh` to it (read-only);
    register `01h` reads back `FFh` and then `00h` after writing those
    (read/write); the old `01h` is put back.
-4. `1517h`: register `00h` bit 0 set and register `01h` = `FFh` marks a
-   second channel (bit 15 of the chip's entry at `1E6Ch`).
+4. `1517h`: register `00h` bit 0 set and register `01h` = `FFh` marks the
+   chip at `1F0h` (bit 15 of the chip's entry at `1E6Ch`; `1218h` looks for
+   that bit for channel 0). `1249h` keeps register `01h` AND `F0h` as the low
+   byte of the IDE base (`[12h]`, with DH = 1): `F0h` = `1F0h`, `70h` =
+   `170h`. So bit 0 of `00h` is probably the IDE port's enable.
 5. Register `0Fh` is kept at `8Eh`. `199Fh` then writes register `00h` =
    `87h` and register `0Ah` = `11h` (meaning not traced).
 
@@ -124,8 +127,8 @@ high nibble active, low nibble recovery.
 
 ## Not traced
 
-- Registers `00h` (`87h`), `01h`, `02h` (bits 7-5 = card number), `0Ah`
-  (`11h`).
+- Registers `00h` (`87h`; bit 0 is under Detection), `02h` (bits 7-5 = card
+  number), `0Ah` (`11h`).
 - The INT 13h handler and its translation for disks over 528 MB.
 - VIC31.386 (Windows): reads `VICADDR`, `VICTIMING0`-`3`, `VICBLOCKSIZE0`-
   `3` from SYSTEM.INI.

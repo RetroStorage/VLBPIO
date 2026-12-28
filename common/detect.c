@@ -1312,7 +1312,7 @@ static void show_timing(const char *name)
         static const unsigned char r[9] = { 0x00, 0x01, 0x02, 0x04, 0x05, 0x08, 0x09, 0x0A, 0x0F };
         for (i = 0; i < 9; i++) v[i] = vic_rd(vic_port, r[i]);
         out_kv_open("Registers"); say("00h=%02Xh 01h=%02Xh 02h=%02Xh 04h=%02Xh 05h=%02Xh "
-            "08h=%02Xh 09h=%02Xh 0Ah=%02Xh 0Fh=%02Xh\n", vic_port, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+            "08h=%02Xh 09h=%02Xh 0Ah=%02Xh 0Fh=%02Xh\n", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
         /* VICMAIN.BIN 3.00 (180Bh) writes a table word's high byte to 04h
          * and 05h and its low byte to 08h and 09h, by bus clock and PIO
          * mode; with a second drive 04h keeps the first drive's value. Read

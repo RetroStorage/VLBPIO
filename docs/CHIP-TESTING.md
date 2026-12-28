@@ -2,6 +2,20 @@
 
 Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar's Am5x86-133 board (33 MHz VL-bus), with the log each comes from. The chips themselves, their detection and their timing registers are in [CHIP-LIST.md](CHIP-LIST.md); the summary table there (Read, Write, Latency, 32-bit, Prefetch) comes from these runs.
 
+## Not tested yet
+
+| Chip | Why |
+|---|---|
+| Adaptec AIC-25PC10 | The card (GSI's, with the CL-PD7232) finds no drive on the VL-bus board's IDE port, and its floppy ports don't work either |
+| Mach Speed GTK6189 | The cards have no IDE connector |
+| OPTI 82C611 | No card yet |
+| Opus Op VIC1 | The card finds no drive |
+| Opus Op VIC3 | No card yet |
+| QDI Vision 5500 | Never seen |
+| SIS 85C407 | The card finds no drive. On the Micronics board the BIOS has to turn the IDE port on (`102h` bit 0) |
+| Tans TS8310 | The card finds no drive |
+| VIA VT82C496G | Probably only part of a motherboard chipset |
+
 ## Chips
 
 ### ADD2 DW729

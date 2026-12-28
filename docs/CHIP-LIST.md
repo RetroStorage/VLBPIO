@@ -683,7 +683,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 - **IDE ports:** 1 accelerated. A card's second connector is a plain ISA port the chip doesn't time
 - **Fastest mode:** PIO-3
 - **Config method:** Jumper + Software
-- **Notes:** Found and set the same way as the 82C611A: the `opti` probe found one (2026-11-13)
+- **Notes:** Should be found and set the same way as the 82C611A. Not tested on a card
 - **Revision:** `1F5h` bits 6–5 in config mode. OPTi's SETUPVIC takes revision 0 as the 82C611 and any other as the 82C611A, and programs them differently:
   - Timing registers A and B at `1F0h`/`1F1h`, selected by `1F6h` bit 0, with the same layout as the 82C611A.
   - `1F3h` bit 2 puts drive 0 on register timing and bit 3 drive 1; with both set both drives use it (SETUPVIC's "drive 2", programmed through register A). SETUPVIC leaves bit 7 (the 82C611A's REGTIM2) alone, so the 82C611 likely can't time the two drives separately.
@@ -756,8 +756,12 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 
 | Register | Meaning |
 |---|---|
+| `00h` | Bit 0: IDE port on, it seems. The drivers only take a channel with it set, then write `87h` (3.00) or `83h` (3.01) |
+| `01h` | The IDE port's address: high nibble `F` = `1F0h`, `7` = `170h`; both nibbles are the same |
+| `02h` | Bits 7–5: the card number |
 | `04h`, `05h` | 16-bit data port, drive 0, 1 |
 | `08h`, `09h` | 8-bit registers |
+| `0Ah` | The drivers write `11h`; meaning not known |
 | `0Fh` | ID: `08h`–`0Fh`, read-only |
 
 - **How VLBPIO sets it:** active 2–15 and recovery 2–15 clocks, the same byte to `04h` and `05h`. `08h` and `09h` are left alone. Not tested on a card
