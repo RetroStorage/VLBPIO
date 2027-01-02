@@ -300,7 +300,7 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
 
 ### Adaptec AIC-25PC10
 
-- **Earliest observed Fab date:** Week 15 1995 (a CL-PD7232)
+- **Earliest observed Fab date:** 9515 (a CL-PD7232)
 - **IDE ports:** 1
 - **Fastest mode:** MWDMA-2
 - **IORDY:** Yes
@@ -730,10 +730,11 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - **Secondary channel:** not set: the chip times one port only, at `1F0h`.
 ### Opus Op VIC1
 
-- **Earliest observed Fab date:** Late 93
+- **Earliest observed Fab date:** 9335 (a ProChip PR4030)
 - **IDE ports:** 1
 - **Fastest mode:** PIO-2?
 - **Config method:** Software
+- **Other names:** ProChip PR4030 (the same ports, unlock and registers in Elitegroup's driver; probably the VIC1, as its date is before the VIC3's)
 - **Detection, timing registers and VLBPIO:** as the Opus Op VIC3, the same code. Not tested on a card
 - "VIC" = VESA-IDE Interface Controller, the drivers' own name
 
@@ -752,16 +753,18 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
     - register `0Fh` AND `F8h` = `08h`, and still so after `FFh` is written to it (read-only);
     - register `01h` reads back `FFh` and `00h`; its old value is put back.
   - The chip is left unlocked, as the drivers leave it.
-- **Timing registers:** read as active clocks (high nibble) and recovery clocks (low nibble) from the vendor's tables; not checked on a card.
+- **Timing registers:** active clocks (high nibble) and recovery clocks (low nibble), from the vendor's tables and the PR4030's driver; not checked on a card.
 
 | Register | Meaning |
 |---|---|
-| `00h` | Bit 0: IDE port on, it seems. The drivers only take a channel with it set, then write `87h` (3.00) or `83h` (3.01) |
+| `00h` | Bit 0: IDE port on, it seems. The drivers only take a channel with it set, then write `87h` (3.00) or `83h` (3.01). Bit 1: FIFO on, as the PR4030's driver names it. Bits 7–4: that driver's option `IDRZ`, meaning not given; it writes `07h` |
 | `01h` | The IDE port's address: high nibble `F` = `1F0h`, `7` = `170h`; both nibbles are the same |
 | `02h` | Bits 7–5: the card number |
-| `04h`, `05h` | 16-bit data port, drive 0, 1 |
-| `08h`, `09h` | 8-bit registers |
-| `0Ah` | The drivers write `11h`; meaning not known |
+| `04h` | 16-bit data port reads, both drives |
+| `05h` | 16-bit data port writes, both drives |
+| `08h`, `09h` | 8-bit registers, probably reads and writes |
+| `0Ah` | The Opus drivers write `11h`, the PR4030's `33h`; meaning not known |
+| `0Bh` | Bit 4: LRDY#, 0 = synchronous, 1 = asynchronous, from the PR4030's driver |
 | `0Fh` | ID: `08h`–`0Fh`, read-only |
 
 - **How VLBPIO sets it:** active 2–15 and recovery 2–15 clocks, the same byte to `04h` and `05h`. `08h` and `09h` are left alone. Not tested on a card

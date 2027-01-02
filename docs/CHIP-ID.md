@@ -23,7 +23,7 @@ These are the checks IDETEST, VLBPIO, HARDTIME and QUAKECPY run
 | Lion3+ | I | Read `1F3h`, `1F2h`, `3F6h` twice, `1F2h` twice. Then, through index `1F0h` / data `1F1h`, write `AAh` to register 2 and `55h` to register 3. Read `1F5h` to leave | Both values read back, and register 5 bits 7–5 are `011` |
 | OPTi 82C611 | I | As the 82C611A | As the 82C611A, and `1F5h` bits 6–5 are 0 in config mode. None seen yet |
 | OPTi 82C611A | I | Write `C0h` to `1F3h` and `3Ch` to `1F2h`; `1F3h` must still read `C0h`. Read `1F1h` twice as a word, write `03h` to `1F2h`, read `1F3h`, write `83h` to `1F2h` to leave | In between, `1F3h` reads neither `C0h` nor `03h`; afterwards it reads `C0h` again |
-| Opus VIC1 | X | As the VIC3 | As the VIC3: the check can't tell them apart |
+| Opus VIC1 (probably also the ProChip PR4030) | X | As the VIC3 | As the VIC3: the check can't tell them apart |
 | Opus VIC3 | X | At each index port `26h`, `2Ah`, `2Eh`, `34h` (data at index + 1), for n = 0–7: write `50h` + n, then `58h` + n, to the index port | Register `0Fh` bits 7–3 are `00001` and stay so when written, and register `01h` keeps what is written |
 | Promise PDC20230C | I | Read `1F5h`, set `1F2h` bit 7, then read `1F2h`, `3F6h` twice and `1F2h` three times. Read `1F5h` to leave | `1F2h` bit 7 is set on the first read and clear on the last, and the PDC20630's check fails |
 | Promise PDC20630 | I | As the PDC20230C. Then set `1F4h` bit 3, leave, and write `05h`, then `02h`, to `1F8h` | As the PDC20230C, and `1F8h` bits 2–0 read back each value |
@@ -92,6 +92,7 @@ Offsets are in the driver's raw listing.
 | OPTi 82C611A | [optivic.sys](../sources/opti-optivic-1.0/) | `07DBh`, `07FFh` |
 | Opus VIC1 | [VICMAIN.BIN 3.00](../sources/opus-vicx-3.00/); [VIC3_BLK.SYS 3.01](../sources/opus-vicx-3.01/) | `1C15h`, `148Eh`; `21E1h` |
 | Opus VIC3 | [VICMAIN.BIN 3.00](../sources/opus-vicx-3.00/); [VIC3_BLK.SYS 3.01](../sources/opus-vicx-3.01/) | `1C15h`, `148Eh`; `21E1h` |
+| Opus VIC1, as the ProChip PR4030 | PR4030.EXE 1.6, which checks registers `01h` and `02h` only | `2159h` |
 | Promise PDC20230B | [PROMISE.SYS](../sources/promise-vg4-3.3/), which never runs it; Petr Soucek, ryston.cz/petr/vlb (2000) | `2D3Bh` |
 | Promise PDC20230C | [PROMISE.SYS](../sources/promise-vg4-3.3/) | `0AD4h` (unlock), `0AA8h` (leave) |
 | Promise PDC20630 | [PROMISE.SYS](../sources/promise-vg4-3.3/); Petr Soucek for `1F8h` | `0AD4h` (unlock), `0AA8h` (leave) |

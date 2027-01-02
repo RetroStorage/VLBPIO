@@ -46,6 +46,7 @@ slowest setting, and the speed comes from `/T`:
    when the table's is slower but by less than × 1.5, `05h` keeps the
    table's; otherwise `05h` = the `/T` byte with each nibble × 1.5 (at most
    15).
+   `04h` times reads and `05h` writes, as in 3.00.
 3. If the class doesn't match, `/T` is ignored and the driver prints "The
    System frequency has been changed since the last setup".
 

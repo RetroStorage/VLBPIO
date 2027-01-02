@@ -87,10 +87,12 @@ A word from the table at `170Eh`: row = bus class (8 bytes a row, 14 rows,
 
 - High byte to registers `04h` and `05h`, low byte to registers `08h` and
   `09h`.
-- With a second drive on the same chip, register `04h` keeps the first
-  drive's value and register `05h` takes the slower of the two (nibble sums
-  compared, the new one scaled × 1.5 by `177Eh`/`18F0h`). So `04h`/`05h`
-  look like drive 0 and drive 1.
+- When setup saved a value for this drive, register `04h` gets it, and
+  register `05h` the slower of it and the table's (nibble sums compared,
+  the saved one scaled × 1.5 by `177Eh`/`18F0h`). So `04h` times reads and
+  `05h` writes, with slower writes for safety: ECS's driver for the ProChip
+  PR4030, the same registers, sets `04h` from its IOR# options and `05h`
+  from its IOW# ones.
 - The values before are saved (`17DEh`: `04h`, `05h`, `08h`, `09h` to
   `5Eh`-`61h` for each drive).
 
@@ -110,7 +112,7 @@ A word from the table at `170Eh`: row = bus class (8 bytes a row, 14 rows,
 | 12 | `FFFF` | `7DFF` |
 | 13 | `FFFF` | `9FFF` |
 
-**Reading (a guess that fits every row):** each byte is two clock counts,
+**Reading (fits every row, and ECS's PR4030.EXE prints the nibbles this way):** each byte is two clock counts,
 high nibble active, low nibble recovery.
 
 - PIO 0-2, high byte: 5+10 = 15 clocks = 600 ns at 25 MHz; 6+14 = 20 =
@@ -127,7 +129,7 @@ high nibble active, low nibble recovery.
 
 ## Not traced
 
-- Registers `00h` (`87h`; bit 0 is under Detection), `02h` (bits 7-5 = card
+- Registers `00h` (`87h`; bit 0 is under Detection, bit 1 is the FIFO in PR4030.EXE), `02h` (bits 7-5 = card
   number), `0Ah` (`11h`).
 - The INT 13h handler and its translation for disks over 528 MB.
 - VIC31.386 (Windows): reads `VICADDR`, `VICTIMING0`-`3`, `VICBLOCKSIZE0`-

@@ -45,7 +45,7 @@ See [notes/vicmain.md](notes/vicmain.md).
 - **Ports:** index/data pair at `26h`, `2Ah`, `2Eh` or `34h`, card number 0-7. These are aliases of the master PIC on many boards; the driver masks the PIC and re-initialises it after every access.
 - **Unlock:** `50h | n`, then `58h | n`, to the index port.
 - **ID:** register `0Fh` AND `F8h` = `08h`, and read-only; register `01h` read/write.
-- **Timing:** registers `04h`/`05h` (16-bit data port, drives 0/1) and `08h`/`09h` (8-bit registers), each byte probably active clocks (high nibble) and recovery clocks (low nibble). From a table by measured bus clock and the drive's PIO mode: 600 ns cycles for PIO 0-2, about 300 ns for PIO 3.
+- **Timing:** registers `04h`/`05h` (16-bit data port, reads/writes) and `08h`/`09h` (8-bit registers), each byte probably active clocks (high nibble) and recovery clocks (low nibble). From a table by measured bus clock and the drive's PIO mode: 600 ns cycles for PIO 0-2, about 300 ns for PIO 3.
 
 ## Open questions
 

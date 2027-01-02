@@ -10,8 +10,9 @@
  *          controller.
  *
  *          A model built from what the Opus drivers (VICMAIN 3.00,
- *          VIC3_BLK 3.01) and the OPTi 495 VLB BIOS (vlbide.asm) do, not
- *          from a data book. It checks that software matches that model,
+ *          VIC3_BLK 3.01), ECS's driver for the ProChip PR4030 (PR4030.EXE
+ *          1.6, the same registers) and the OPTi 495 VLB BIOS (vlbide.asm)
+ *          do, not from a data book. It checks that software matches that model,
  *          not the real chip's quirks.
  *
  *          Index port 26h, 2Ah, 2Eh or 34h, data at index + 1; card
@@ -20,11 +21,12 @@
  *            0Fh  ID, 09h, read-only
  *            01h  read/write (the drivers' test)
  *            02h  bits 7-5 = the card number, read-only
- *            04h/05h  timing, drive 0/1 ((active << 4) | recovery)
+ *            04h/05h  timing of 16-bit reads/writes, both drives
+ *                     ((active << 4) | recovery)
  *            08h/09h  timing of the 8-bit registers
- *          04h/05h slow the data port of drives 0/1 by their cycle (active
- *          + recovery clocks, a nibble of 0 read as 16), for reads and
- *          writes; the rest is stored only. (These ports can alias the 8259 on a
+ *          04h slows the data port's reads and 05h its writes by their cycle
+ *          (active + recovery clocks, a nibble of 0 read as 16); the rest is
+ *          stored only. (These ports can alias the 8259 on a
  *          real board; 86Box's ISA machines don't alias them.)
  *
  * Authors: Douglar's VLB project, with Claude.
@@ -72,17 +74,23 @@ typedef struct vicx_t {
     uint8_t  regs[16];
 } vicx_t;
 
+static double
+vicx_cycle_ns(const uint8_t t)
+{
+    const int act = (t >> 4) ? (t >> 4) : 16;
+    const int rec = (t & 0x0f) ? (t & 0x0f) : 16;
+
+    return ide_bus_clocks_ns(act + rec);
+}
+
 static void
 vicx_timing(const vicx_t *dev)
 {
-    for (int d = 0; d < 2; d++) {
-        const uint8_t t   = dev->regs[4 + d];
-        const int     act = (t >> 4) ? (t >> 4) : 16;
-        const int     rec = (t & 0x0f) ? (t & 0x0f) : 16;
-        const double  ns  = ide_bus_clocks_ns(act + rec);
+    const double rd = vicx_cycle_ns(dev->regs[4]);
+    const double wr = vicx_cycle_ns(dev->regs[5]);
 
-        ide_set_drive_pio_cycle_ns(0, d, ns, ns);
-    }
+    for (int d = 0; d < 2; d++)
+        ide_set_drive_pio_cycle_ns(0, d, rd, wr);
 }
 
 static uint8_t

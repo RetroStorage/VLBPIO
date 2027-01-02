@@ -9,7 +9,7 @@ Test results for each chip: the runs of IDETEST, VLBPIO and HardTime on Douglar'
 | Adaptec AIC-25PC10 | The card (GSI's, with the CL-PD7232) finds no drive on the VL-bus board's IDE port, and its floppy ports don't work either |
 | Mach Speed GTK6189 | The cards have no IDE connector |
 | OPTI 82C611 | No card yet |
-| Opus Op VIC1 | The card finds no drive |
+| Opus Op VIC1 | The card finds no drive. Nobody known has a card with a ProChip PR4030, probably the same chip |
 | Opus Op VIC3 | No card yet |
 | QDI Vision 5500 | Never seen |
 | SIS 85C407 | The card finds no drive. On the Micronics board the BIOS has to turn the IDE port on (`102h` bit 0) |
