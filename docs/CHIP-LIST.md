@@ -730,17 +730,17 @@ Each section gives what the chip is, how VLBPIO, IDETEST and HardTime find it, i
   - **Secondary channel:** not set: the chip times one port only, at `1F0h`.
 ### Opus Op VIC1
 
-- **Earliest observed Fab date:** 9335 (a ProChip PR4030)
+- **Earliest observed Fab date:** 9337 (9335 as the ProChip PR4030)
 - **IDE ports:** 1
 - **Fastest mode:** PIO-2?
 - **Config method:** Software
-- **Other names:** ProChip PR4030 (the same ports, unlock and registers in Elitegroup's driver; probably the VIC1, as its date is before the VIC3's)
+- **Other names:** ProChip PR4030 (the same ports, unlock and registers in Elitegroup's driver; probably the VIC1: their earliest dates are two weeks apart, and the VIC3's is most of a year later)
 - **Detection, timing registers and VLBPIO:** as the Opus Op VIC3, the same code. Not tested on a card
 - "VIC" = VESA-IDE Interface Controller, the drivers' own name
 
 ### Opus Op VIC3
 
-- **Earliest observed Fab date:** Early 94
+- **Earliest observed Fab date:** 9423
 - **IDE ports:** 2
 - **Fastest mode:** PIO-2?
 - **Config method:** Software
